@@ -300,10 +300,41 @@ enum LineMerging {
         return result
     }
 
-    /// Marks words that the second recognition pass did not read the same way. A word is stable if the other
-    /// pass has a word with the same normalized text at (nearly) the same place.
+    /// Words of at most this many letters are not marked when the second pass has no word at their place at all:
+    /// the smaller second rendering loses tiny words ("ab", "so", "Das"), which says nothing about the first reading.
+    static let tinyWordLetters = 3
+    /// Minimum overlap (share of the smaller box) for two boxes to be the same place.
+    static let samePlaceOverlap = 0.5
+
+    /// Marks words that the second recognition pass did not read the same way. A word is stable if the other pass
+    /// read the same text at the same place, also when it split or joined words differently ("Boden schätze" vs
+    /// "Bodenschätze") and when its box is merely shifted or a different size (the second pass is a smaller rendering).
+    /// A word that the second pass has no word for at all is only marked if it is longer than a tiny word.
     static func markVariation(first: [RecognizedLine], second: [RecognizedLine]) -> (lines: [RecognizedLine], variedWords: Int) {
-        let others = second.flatMap(\.words).map { (WordTokenizer.normalize($0.text), $0.rect) }
+        let others = second.flatMap(\.words).map { (text: WordTokenizer.normalize($0.text), rect: $0.rect) }
+
+        func samePlace(_ a: NormalizedRect, _ b: NormalizedRect) -> Bool {
+            max(a.coverage(by: b), b.coverage(by: a)) >= samePlaceOverlap
+        }
+
+        // Words of the first pass that a second-pass word reads as a joined word: stable together.
+        var joinedStable = Set<[Int]>()
+        for l in first.indices {
+            let words = first[l].words
+            for start in words.indices {
+                var text = ""
+                var union = words[start].rect
+                for end in start..<min(words.count, start + 4) {
+                    text += WordTokenizer.normalize(words[end].text)
+                    union = union.union(words[end].rect)
+                    guard end > start else { continue }
+                    if others.contains(where: { $0.text == text && samePlace($0.rect, union) }) {
+                        for w in start...end { joinedStable.insert([l, w]) }
+                    }
+                }
+            }
+        }
+
         var varied = 0
         var result = first
         for l in result.indices {
@@ -311,9 +342,12 @@ enum LineMerging {
             for w in result[l].words.indices {
                 let word = result[l].words[w]
                 let normalized = WordTokenizer.normalize(word.text)
-                let stable = others.contains { other in
-                    other.0 == normalized && word.rect.coverage(by: other.1) >= 0.4 && other.1.coverage(by: word.rect) >= 0.4
-                }
+                let nearby = others.filter { samePlace(word.rect, $0.rect) }
+                let split = nearby.sorted { $0.rect.minX < $1.rect.minX }.map(\.text).joined()
+                let stable = nearby.contains { $0.text == normalized }
+                    || (nearby.count > 1 && split == normalized)
+                    || joinedStable.contains([l, w])
+                    || (nearby.isEmpty && normalized.filter(\.isLetter).count <= tinyWordLetters)
                 if !stable {
                     varied += 1
                     lineVaried = true
