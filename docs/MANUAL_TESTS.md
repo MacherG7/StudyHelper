@@ -171,13 +171,9 @@ Voraussetzung: mindestens ein Release steht in `distribution/source.json` (Sourc
 | MT-3.28 | Markiertes Wort ohne plausible Lesart (Seite 6: „za“) öffnen und „→ Wort?“ neben Wörtern prüfen | Nur „Wort ist richtig“ und Eingabefeld, höchstens 5 Vorschläge und nur echte Wörter; kein „→ Wort?“ mit Unsinn | |
 | MT-3.29 | In der Prüfansicht „Nacheinander prüfen“ tippen | „Wort 1 von N“ öffnet; nach Übernehmen / „Wort ist richtig“ folgt das nächste Wort, ohne dass das Fenster schließt; „Überspringen“ lässt es offen, „Beenden“ stoppt | |
 | MT-3.30 | App-Icon auf dem Home-Bildschirm und in den Einstellungen | Das Icon aus der Source (`distribution/icon.png`) wird angezeigt | |
-| MT-3.9 | Sicherung in der Dateien-App speichern, App löschen, neu installieren, wiederherstellen | Alles wieder da (Seiten, Korrekturen, Versionen, Themen, Einstellungen); Keys müssen neu eingegeben werden | |
-| MT-3.10 | Sicherung vom iPhone auf dem iPad wiederherstellen | Gleicher Stand auf dem iPad | |
-| MT-3.11 | KI-Transkription eines großen Imports: App schließen, Flugmodus an und wieder aus | Auftrag läuft nach dem Öffnen weiter bzw. wartet und setzt fort; Abbrechen wirkt sofort | |
+| MT-3.11 | Großer KI-Auftrag (z. B. Strukturierung eines Imports): App schließen, Flugmodus an und wieder aus | Auftrag läuft nach dem Öffnen weiter bzw. wartet und setzt fort; Abbrechen wirkt sofort | |
 | MT-3.12 | Kostenschätzung vor einem großen Auftrag mit echtem Modell | Schätzung liegt in der Größenordnung der tatsächlichen Kosten im Anfrage-Log | |
-| MT-3.13 | Formeln in Handschrift (Bruch, Potenz, CO₂) mit KI transkribieren | Formeln richtig dargestellt, von Hand korrigierbar | |
 | MT-3.1 | Echtes Foto einer Buchseite mit Unterstreichung, Textmarker, farbiger Schrift | Bildanalyse-Fallback erkennt Hervorhebungen, als „unsicher“ markiert | |
-| MT-3.2 | Handschrift-Foto mit bildfähigem KI-Modell transkribieren | Hervorhebungen und Struktur plausibel; Qualität im Vergleich zu Vision notieren | |
 | MT-3.3 | Overlay der Hervorhebungen auf dem Originalbild | Positionen stimmen auf Foto und auf iPad-Querformat | |
 
 ## Phase 4 – Prompts, sortierte Fassung, Strukturierung (Platzhalter)
@@ -226,6 +222,8 @@ Voraussetzung: mindestens ein Release steht in `distribution/source.json` (Sourc
 | MT-8.4 | Developer-Modus: Kosten und Tokens bei echten Anfragen | Werte stimmen größenordnungsmäßig mit dem Anbieter-Dashboard überein | |
 | MT-8.5 | Qualitätstest der Texterkennung nach einem iOS-Update | Fehlerquoten pro Methode, iOS-Version und Gerät werden gespeichert und verglichen | |
 | MT-8.6 | Apple-Modell: Tokens zu Kontextgröße (ab iOS 26.4) | Anzeige plausibel; unter älteren Versionen ausgeblendet | |
+| MT-8.7 | Sicherung in der Dateien-App speichern, App löschen, neu installieren, wiederherstellen | Alles wieder da (Seiten, Korrekturen, Versionen, Themen, Einstellungen); Keys müssen neu eingegeben werden | |
+| MT-8.8 | Sicherung vom iPhone auf dem iPad wiederherstellen | Gleicher Stand auf dem iPad | |
 
 ## Phase 9 – Hugging Face lokal (Platzhalter)
 

@@ -21,7 +21,7 @@ nachtragen (Datum ändern).
   "data":"<base64>"}}` (weitere Quellen `url`/`file`; optional `cache_control`). Grenzen je Anfrage: 128 MB Nutzlast,
   600 Seiten (100 bei Kontextfenster unter 1 Mio.). Jede Seite geht als Bild und als extrahierter Text ein (Text
   ca. 1.500–3.000 Tokens je Seite, Bild bis 1.568 Tokens je Seite); braucht ein Modell mit Bildeingabe. In der App:
-  `MessageContent.document(DocumentPayload)`, nur wo Bilder erlaubt sind (Phase 3f/4).
+  `MessageContent.document(DocumentPayload)`, nur wo Bilder erlaubt sind (Phase 4).
 - Usage: `input_tokens`, `output_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`,
   `output_tokens_details.thinking_tokens` (nullable).
 - Streaming (SSE): `message_start` (Usage mit `input_tokens`) → je Block `content_block_start`, `content_block_delta`

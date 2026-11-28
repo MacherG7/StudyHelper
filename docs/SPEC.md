@@ -150,7 +150,7 @@ Ablauf:
    zwar je Farbe als eigene Ebene, und jede Ebene erkennen lassen. So ist die
    Farbe jedes erkannten Worts bekannt. Textmarker-Flächen werden über die
    Positionen den Wörtern zugeordnet. FreeText-Inhalte werden direkt übernommen.
-2. Wenn ein bildfähiges KI-Modell eingerichtet ist: zusätzlich eine
+2. (Entfällt, D-048: Erkennung mit Wortprüfung reicht.) Ursprünglich: Wenn ein bildfähiges KI-Modell eingerichtet ist, zusätzlich eine
    KI-Transkription mit Erkennung von Struktur und Hervorhebungen. Die Ergebnisse
    aus Schritt 1 (Text und Positionen) werden dabei mitgeschickt, damit die KI
    sie verbessert, statt bei null anzufangen. Die Transkription behält die
@@ -676,10 +676,10 @@ Developer-Account). Deshalb:
    Apple Foundation Model, OpenAI-kompatible Anbieter, Claude- und OpenAI-API
    mit Modell- und Reasoning-Auswahl, Speichern der Anfrage-Logs
 3. Digitale Seite (PDF mit unsichtbarer Textebene, Ansichtsmodus, Seitenvorlage
-   für die KI), Datensicherung, Hervorhebungen (Farblegende pro Fach,
+   für die KI), Hervorhebungen (Farblegende pro Fach,
    Darstellung, Bearbeiten, Bildanalyse als Fallback), Formeln,
-   KI-Warteschlange mit Kostenschutz und Datenschutz, KI-Transkription mit
-   bildfähigen Modellen, Neuerkennung mit anderem Modell
+   KI-Warteschlange mit Kostenschutz und Datenschutz (Datensicherung in 8,
+   KI-Transkription entfällt, D-048)
 4. System-Prompts (Standardtexte, feste Grundregel, Platzhalter, Editor,
    Fach-Zusätze, Export/Import), sortierte Fassung inkl. Vollständigkeits-
    prüfung und Ansicht, Strukturierung per KI und gemischt (Wege b
@@ -694,7 +694,7 @@ Developer-Account). Deshalb:
    Prüfungstermin mit Erinnerungen, Probeklausur, Fehlerheft
 8. Farbschemata, Barrierefreiheit, restlicher Developer-Modus (Vergleich der
    Digitalisierung, Qualitätstest der Texterkennung, Statistik pro Modell),
-   Verbesserung der Texterkennung, Feinschliff
+   Verbesserung der Texterkennung, Datensicherung, Feinschliff
 9. Hugging-Face-Download und lokale Ausführung auf dem Gerät
 
 ## Ablauf
