@@ -126,6 +126,15 @@ Teilschritte (je ein Commit und eine Beta):
 - [x] PDF-Metadaten ohne persönliche Daten (Titel aus Fach/Import, Ersteller StudyHelper)
 - [x] Vorbereitung für KI: `ModelRequest` kann ein PDF-Dokument senden; Anbieter/Modelle melden die Fähigkeit (Claude, OpenAI laut aktueller offizieller Doku prüfen, `docs/API-REFERENZ.md`); ohne PDF-Fähigkeit Bild + gespeicherter Text wie bisher; im Log als Platzhalter „<PDF, N Bytes>“
 
+**3a+ – Wortprüfung und Verbesserungen nach dem Gerätetest** (Betas 0.0.2.5–0.0.2.14)
+- [x] Seiten 2/3 der echten Datei: Bruchstücke einer Reihe werden eine Zeile, Arbeitsblatt-Text überlagert sich nicht (D-041, Nachtrag D-040)
+- [x] Erkennungsfehler im Developer-Modus melden (Stelle im Bild markieren, Bericht als JSON, `scripts/recognition-reports.py`, D-043)
+- [x] Unsichere Wörter einzeln markiert statt ganzer Zeilen; Herkunft pro Zeile; Vorschläge erst beim Antippen (D-044)
+- [x] Vorschläge durch erneutes Lesen der Tinte (Wort- und Zeilenausschnitt, Mehrheitsentscheid), Apple-Modell nur bei knapper Wahl; ein Tipp öffnet das Wort, „→ Wort?“ zum direkten Übernehmen, Hinweis „Mögliche Fachbegriffe“, schneller Start (D-046)
+- [x] Weniger Fehlalarme: bestätigte Lesung, wiederholte Wörter im Fach, nur plausible Vorschläge, kurze Wörter bei Mehrfacherkennung (D-047)
+- [x] „Nacheinander prüfen“: offene Wörter einer Seite im Abfrage-Stil, eins nach dem anderen
+- [x] Source-Kanäle stabil/Beta/Nightly, Nightly vor den Tests (D-042, D-045); App-Icon als Icon-Composer-Datei (`AppIcon.icon`)
+
 **3b – Datensicherung** → nach Phase 8 verschoben (D-048)
 
 **3c – Farblegende, Darstellung, Formeln**
@@ -298,6 +307,7 @@ Schon in Phase 2 erledigt: Developer-Schalter, Info pro Anfrage (Anbieter, Model
 - [ ] Statistik pro Modell: Anteil Inhalte ohne gültige Quelle, manuelle Korrekturen
 - [ ] Qualitätstest der Texterkennung in der App (Referenztext, Zeichen-/Wortfehlerquote pro Methode, mehrere KI-Durchläufe, iOS-Version und Gerät); Grundlage ist der Mac-Benchmark (D-022)
 - [ ] Erkennung weiter verbessern, gemessen mit dem Benchmark an eigenen Seiten (bekannte Fehler: f/t, ä/a, Anführungszeichen, einzelne Ziffern neben Strichen)
+- [ ] Offene Punkte der Wortprüfung (D-046, D-047): echte, aber falsche Wörter werden nicht markiert („Ende“ statt „Erde“, „lauch“ statt „auch“, „Manschen“); Lesereihenfolge auf Seite 6 der echten Datei; Lesefehler, die jedes Neu-Lesen bestätigt („Eritred“ statt „Eritrea“); Abkürzungen ohne erkannten Punkt („(medz)“, „etz)“); Bestätigungen gelten nur bis zum App-Neustart
 - [ ] Feinschliff (Fehlerzustände, leere Zustände, Performance, Lokalisierung)
 
 **Datensicherung (aus 3b verschoben, D-048)**
