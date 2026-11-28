@@ -10,7 +10,7 @@ import StudyCore
 /// Thresholds (all relative to text size, because Vision boxes and pen sizes vary per note):
 /// - highlighter: a word belongs to a stroke if >= 50 % of the word box is covered by the stroke band
 ///   (butt caps, band width = stroke width), or >= 50 % of its width is covered in the middle band of the word.
-/// - underline: chord >= 2 x line height (1.2 x if the stroke covers most of a short word and lies fully below
+/// - underline: chord >= 2 x line height (1.2 x, or 0.6 x for one single word, if the stroke covers most of a short word and lies fully below
 ///   the line, then `.uncertain`), angle < 8 deg, max deviation from chord <= 8 % of chord, path length
 ///   <= 1.25 x chord, stroke centre between -0.25 and +0.6 line heights below the bottom of the line box.
 ///   Words are chosen by horizontal overlap >= 50 % of the word width.
@@ -22,6 +22,8 @@ enum GoodnotesEmphasisDetection {
     static let highlighterWordCoverage = 0.5
     static let underlineMinLengthInLineHeights = 2.0
     static let underlineRelaxedMinLengthInLineHeights = 1.2
+    /// A single short word ("ist", "nicht") can be underlined by a stroke shorter than that.
+    static let underlineSingleWordMinLengthInLineHeights = 0.6
     static let maxUnderlineAngleDegrees = 8.0
     static let maxLineGapInLineHeights = 0.6
     static let maxLineOverlapInLineHeights = 0.25
@@ -273,7 +275,7 @@ enum GoodnotesEmphasisDetection {
     private static func underlineHighlights(
         shapes: [Shape], words: [Word], boxes: [LineBox], medianHeight: Double, page: GoodnotesPage
     ) -> [RecognizedHighlight] {
-        let minLong = underlineRelaxedMinLengthInLineHeights * medianHeight
+        let minLong = underlineSingleWordMinLengthInLineHeights * medianHeight
         let flat = shapes.indices.filter {
             shapes[$0].chord >= minLong && horizontalAngle(shapes[$0]) < maxUnderlineAngleDegrees && isStraight(shapes[$0])
         }
@@ -367,8 +369,17 @@ enum GoodnotesEmphasisDetection {
             if s.chord < underlineMinLengthInLineHeights * h {
                 // Short underline of a short word: accept only fully below the line and spanning the words.
                 let span = covered.map { words[$0].rect }.reduce(CGRect.null) { $0.union($1) }
-                guard s.chord >= underlineRelaxedMinLengthInLineHeights * h, gap >= 0,
-                      s.chord >= 0.7 * Double(span.width) else { continue }
+                if s.chord < underlineRelaxedMinLengthInLineHeights * h {
+                    // Very short stroke: only a single word, clearly below the baseline, covered almost
+                    // completely and without sticking out (otherwise it is a dash or a hyphen).
+                    let overshoot = 0.5 * h
+                    guard covered.count == 1, gap >= 0.05 * h, gap <= 0.45 * h,
+                          s.chord >= 0.8 * Double(span.width),
+                          sx0 >= Double(span.minX) - overshoot, sx1 <= Double(span.maxX) + overshoot
+                    else { continue }
+                } else {
+                    guard gap >= 0, s.chord >= 0.7 * Double(span.width) else { continue }
+                }
                 relaxed = true
             }
             if best == nil || abs(gap) < abs(best!.gap) {

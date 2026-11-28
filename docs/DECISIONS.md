@@ -441,3 +441,10 @@ Format: Datum · Status (angenommen / offen) · Kontext · Entscheidung · Konse
 - **Kontext:** Die Datensicherung (3b) müsste mit jeder Phase um neue Daten erweitert werden (Lernstand, Prompts, Fehlerheft, Prüfungstermine). Die KI-Transkription (3f) sollte die Erkennung verbessern; das leisten inzwischen die digitale Seite (3a) und die Wortprüfung mit Neu-Lesen und Vorschlägen (D-044–D-047).
 - **Entscheidung:** Die Datensicherung wandert unverändert in Phase 8, wenn sich das Datenmodell kaum noch ändert. 3f entfällt samt „Mit anderem Modell neu erkennen“ und zwei KI-Durchläufen; Formeln werden von Hand eingegeben (3c). Warteschlange, Kostenschutz und Datenschutz (3e) bleiben vor Phase 4, deren Aufgaben sie als erste nutzen.
 - **Konsequenzen:** Bis Phase 8 gibt es keine Sicherung: Daten liegen nur in der App und gehen beim Löschen der App verloren; ein Update per SideStore/StikStore behält sie. Neue SwiftData-Schemaversionen müssen bestehende Daten weiter migrieren. Geräteprüfungen MT-3.9/3.10 heißen jetzt MT-8.7/8.8; MT-3.2 und MT-3.13 (Transkription) sind entfallen.
+
+## D-049 Einzelne Wörter hervorheben und unterstrichene Einzelwörter erkennen
+- **Datum:** 2026-11-28
+- **Status:** angenommen (Wunsch des Entwicklers)
+- **Kontext:** Hervorhebungen ließen sich nur über Zeile → Sheet → Wortliste anlegen, und ein einzeln unterstrichenes kurzes Wort („ist“) wurde bei Goodnotes-Seiten nicht erkannt (Mindestlänge des Strichs 1,2 Zeilenhöhen).
+- **Entscheidung:** (1) In der Leiste der gewählten Zeile gibt es „Wörter markieren“: Wörter antippen, dann „Unterstreichen“ oder „Textmarker“ (gelb); „Mehr …“ öffnet das bisherige Sheet für Art, Farbe und Bedeutung. (2) Die Goodnotes-Erkennung akzeptiert kurze Striche ab 0,6 Zeilenhöhen, aber nur unter genau einem Wort, knapp unterhalb der Grundlinie, das Wort zu mindestens 80 % deckend und ohne mehr als 0,5 Zeilenhöhen Überstand; das Ergebnis ist „unsicher“.
+- **Konsequenzen:** Kurze Striche unter einem Wort können in seltenen Fällen Bindestriche oder Zierstriche sein; sie bleiben als „unsicher“ markiert und lassen sich löschen. Fotos: Hervorhebungs-Bildanalyse bleibt Phase 3c/3d.

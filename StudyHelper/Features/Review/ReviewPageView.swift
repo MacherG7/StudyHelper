@@ -461,6 +461,11 @@ struct ReviewPageView: View {
                         }
                     }
                 }
+                WordMarkingBar(
+                    source: source, line: line, disabled: editingDisabled,
+                    onMore: { sheet = .highlights(line.id) },
+                    onChanged: { coordinator.reportImpact(of: [source]) },
+                    onError: { errorMessage = $0 })
                 let buttons = Group {
                     Button("Korrigieren", systemImage: "pencil") { sheet = .correction(line.id) }
                         .buttonStyle(.borderedProminent)

@@ -160,6 +160,8 @@ Voraussetzung: mindestens ein Release steht in `distribution/source.json` (Sourc
 | MT-3.17 | Gerät mit Apple Intelligence: unsicheres Wort antippen | Markierung nur am Wort; Vorschläge des Geräte-Modells erscheinen nach kurzer Zeit, passen zum Satz; Übernehmen ändert nur das Wort | |
 | MT-3.18 | Gerät ohne Apple Intelligence (oder ausgeschaltet): unsicheres Wort antippen | Hinweis „nicht verfügbar“; Rechtschreib- und Fachbegriff-Vorschläge erscheinen sofort | |
 | MT-3.19 | Markiertes Wort einmal antippen (Seite 6 der echten Datei: „Schooligungen“, „Eingrifte“, „togen“) | „Wort prüfen“ öffnet sofort; enger Ausschnitt nur des Wortes; richtiges Wort an 1. Stelle oder unter den ersten 5; keine sinnlosen Vorschläge | |
+| MT-3.20 | Zeile wählen, „Wörter markieren“, zwei Wörter antippen, „Unterstreichen“ bzw. „Textmarker“ | Nur diese Wörter sind unterstrichen bzw. gelb hinterlegt, in Text und Bild; Zeile bleibt sonst unverändert; „Neu erkennen“ behält die Markierung |  |
+| MT-3.21 | Goodnotes-Seite mit einem einzeln unterstrichenen kurzen Wort („ist“, „und“) | Wort wird als (unsichere) Unterstreichung erkannt, Nachbarwörter nicht; Bindestriche und Querstriche erzeugen keine |  |
 | MT-3.20 | „→ Wort?“ neben einem markierten Wort antippen | Wort wird übernommen, Zähler „offen“ sinkt | |
 | MT-3.21 | Hinweis „Mögliche Fachbegriffe“ in der Prüfansicht übernehmen | Begriffe zählen danach nicht mehr als offen | |
 | MT-3.22 | App starten (Fächerliste mit vielen Seiten) | Fächerliste erscheint in unter 1 s, Zahlen füllen sich nach | |
