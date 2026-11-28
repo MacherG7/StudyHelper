@@ -157,10 +157,10 @@
         }
       },
       "version": "0.0.2",
-      "versionDate": "2026-11-28T19:28:26Z",
-      "versionDescription": "Ungetesteter Stand (Nightly 15)",
+      "versionDate": "2026-11-28T21:59:43Z",
+      "versionDescription": "Ungetesteter Stand (Nightly 16)",
       "downloadURL": "https://github.com/MacherG7/StudyHelper/releases/download/nightly/StudyHelper-nightly.ipa",
-      "size": 7311258,
+      "size": 7313509,
       "beta": true,
       "name": "StudyHelper Nightly",
       "subtitle": "Ungetesteter Stand zum Ausprobieren",
@@ -168,11 +168,11 @@
       "versions": [
         {
           "version": "0.0.2",
-          "buildVersion": "15",
-          "date": "2026-11-28T19:28:26Z",
-          "localizedDescription": "Ungetesteter Stand (Nightly 15)",
+          "buildVersion": "16",
+          "date": "2026-11-28T21:59:43Z",
+          "localizedDescription": "Ungetesteter Stand (Nightly 16)",
           "downloadURL": "https://github.com/MacherG7/StudyHelper/releases/download/nightly/StudyHelper-nightly.ipa",
-          "size": 7311258,
+          "size": 7313509,
           "minOSVersion": "18.0"
         }
       ]
@@ -182,8 +182,8 @@
     {
       "title": "Aktuelle Versionen",
       "identifier": "studyhelper-versionen",
-      "caption": "Neueste: 0.0.2 Beta 15 · Stabil: noch keine · Beta: 0.0.2 Beta 15 · Nightly: 0.0.2 Nightly 15",
-      "date": "2026-11-28T21:39:34Z",
+      "caption": "Neueste: 0.0.2 Beta 15 · Stabil: noch keine · Beta: 0.0.2 Beta 15 · Nightly: 0.0.2 Nightly 16",
+      "date": "2026-11-28T21:59:43Z",
       "tintColor": "#2F64E0",
       "appID": "MiloG.StudyHelper1",
       "notify": false
