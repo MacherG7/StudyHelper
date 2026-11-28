@@ -29,6 +29,15 @@
       "versions": [
         {
           "version": "0.0.2",
+          "buildVersion": "16",
+          "date": "2026-11-28T22:32:46Z",
+          "localizedDescription": "Mehrfacherkennung: weniger Fehlalarme beim Vergleich der Durchläufe (D-050)",
+          "downloadURL": "https://github.com/MacherG7/StudyHelper/releases/download/v0.0.2.16/StudyHelper-0.0.2.16.ipa",
+          "size": 7313508,
+          "minOSVersion": "18.0"
+        },
+        {
+          "version": "0.0.2",
           "buildVersion": "15",
           "date": "2026-11-28T21:39:34Z",
           "localizedDescription": "Einzelne Wörter direkt markieren, unterstrichene Einzelwörter erkennen (D-049)",
@@ -137,10 +146,10 @@
         }
       ],
       "version": "0.0.2",
-      "versionDate": "2026-11-28T21:39:34Z",
-      "versionDescription": "Einzelne Wörter direkt markieren, unterstrichene Einzelwörter erkennen (D-049)",
-      "downloadURL": "https://github.com/MacherG7/StudyHelper/releases/download/v0.0.2.15/StudyHelper-0.0.2.15.ipa",
-      "size": 7311255,
+      "versionDate": "2026-11-28T22:32:46Z",
+      "versionDescription": "Mehrfacherkennung: weniger Fehlalarme beim Vergleich der Durchläufe (D-050)",
+      "downloadURL": "https://github.com/MacherG7/StudyHelper/releases/download/v0.0.2.16/StudyHelper-0.0.2.16.ipa",
+      "size": 7313508,
       "beta": true
     },
     {
@@ -182,8 +191,8 @@
     {
       "title": "Aktuelle Versionen",
       "identifier": "studyhelper-versionen",
-      "caption": "Neueste: 0.0.2 Beta 15 · Stabil: noch keine · Beta: 0.0.2 Beta 15 · Nightly: 0.0.2 Nightly 16",
-      "date": "2026-11-28T21:59:43Z",
+      "caption": "Neueste: 0.0.2 Beta 16 · Stabil: noch keine · Beta: 0.0.2 Beta 16 · Nightly: 0.0.2 Nightly 16",
+      "date": "2026-11-28T22:32:46Z",
       "tintColor": "#2F64E0",
       "appID": "MiloG.StudyHelper1",
       "notify": false
