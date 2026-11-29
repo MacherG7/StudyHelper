@@ -489,12 +489,18 @@ public typealias HighlightCorrection = SchemaV1.HighlightCorrection
 public typealias Topic = SchemaV1.Topic
 public typealias TopicEntry = SchemaV1.TopicEntry
 
-/// Migration plan. V1 -> V2 only adds the `RequestLog` entity, so a lightweight stage is enough. `SchemaV2` reuses the
-/// V1 model classes unchanged (their checksums stay the same) and lists the new one; this is verified against a real
-/// V1 store in `MigrationTests`. When a V1 model has to change, freeze the old shape in its own nested type first.
+/// Migration plan. V1 -> V2 only adds the `RequestLog` entity, V2 -> V3 only adds `SubjectColorLegend`, so lightweight
+/// stages are enough. Each schema reuses the model classes of the previous one unchanged (their checksums stay the
+/// same) and lists the new one; this is verified against real V1 and V2 stores in `MigrationTests`. When an existing
+/// model has to change, freeze the old shape in its own nested type first.
 public enum StudyMigrationPlan: SchemaMigrationPlan {
-    public static var schemas: [any VersionedSchema.Type] { [SchemaV1.self, SchemaV2.self] }
-    public static var stages: [MigrationStage] { [.lightweight(fromVersion: SchemaV1.self, toVersion: SchemaV2.self)] }
+    public static var schemas: [any VersionedSchema.Type] { [SchemaV1.self, SchemaV2.self, SchemaV3.self] }
+    public static var stages: [MigrationStage] {
+        [
+            .lightweight(fromVersion: SchemaV1.self, toVersion: SchemaV2.self),
+            .lightweight(fromVersion: SchemaV2.self, toVersion: SchemaV3.self),
+        ]
+    }
 }
 
 public enum ModelContainerFactory {
@@ -512,7 +518,7 @@ public enum ModelContainerFactory {
     ///   - url: explicit store location (tests); default is `defaultStoreURL()`.
     @MainActor
     public static func makeContainer(inMemory: Bool = false, url: URL? = nil) throws -> ModelContainer {
-        let schema = Schema(versionedSchema: SchemaV2.self)
+        let schema = Schema(versionedSchema: SchemaV3.self)
         let configuration: ModelConfiguration
         if inMemory {
             configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)

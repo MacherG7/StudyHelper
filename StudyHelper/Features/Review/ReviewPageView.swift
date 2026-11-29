@@ -43,6 +43,8 @@ struct ReviewPageView: View {
     @State private var openedTopicID: UUID?
     @State private var pageImage: UIImage?
     @State private var snapshotCache = DerivedValue<PageSnapshot>()
+    /// Meanings of the page's highlights with the subject's color legend (Phase 3c-1), for the panes and sheets.
+    @State private var meaningsCache = HighlightMeaningsCache()
     @State private var report = ReportFlow()
     /// Computes the best reading of the marked words in the background (D-044).
     @State private var prefetcher = WordCandidatePrefetcher()
@@ -160,6 +162,7 @@ struct ReviewPageView: View {
                 UnmatchedCorrectionsView(source: source)
             }
         }
+        .environment(\.highlightMeanings, meaningsCache.resolver(for: source, lines: lines, repository: repository))
     }
 
     // MARK: Banners

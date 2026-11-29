@@ -13,6 +13,8 @@ struct HighlightsSheet: View {
     @Environment(ImportCoordinator.self) private var coordinator
     @State private var showAdd = false
     @State private var deleteTarget: RecognizedHighlight?
+    /// The highlight whose frame is being adjusted ("Position anpassen").
+    @State private var rectTarget: RecognizedHighlight?
     @State private var errorMessage: String?
 
     /// The line and its highlights, decoded once per change instead of on every render.
@@ -49,8 +51,11 @@ struct HighlightsSheet: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                ForEach(highlights) { highlight in
-                    HighlightEditor(highlight: highlight, source: source, onError: { errorMessage = $0 }) {
+                ForEach(Array(highlights.enumerated()), id: \.element.id) { index, highlight in
+                    HighlightEditor(
+                        highlight: highlight, source: source, index: index, onError: { errorMessage = $0 },
+                        onAdjustRect: { rectTarget = highlight }
+                    ) {
                         deleteTarget = highlight
                     }
                 }
@@ -72,6 +77,9 @@ struct HighlightsSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Fertig") { dismiss() }
                 }
+            }
+            .sheet(item: $rectTarget) { highlight in
+                HighlightRectEditor(source: source, highlight: highlight)
             }
             .sheet(isPresented: $showAdd) {
                 if let line {
@@ -99,7 +107,10 @@ struct HighlightsSheet: View {
 private struct HighlightEditor: View {
     let highlight: RecognizedHighlight
     let source: Source
+    /// Position in the sheet (for accessibility identifiers).
+    let index: Int
     let onError: (String) -> Void
+    let onAdjustRect: () -> Void
     let onDelete: () -> Void
     @Environment(\.studyRepository) private var repository
 
@@ -116,16 +127,15 @@ private struct HighlightEditor: View {
             )) {
                 ForEach(HighlightKind.allCases, id: \.self) { Text($0.germanName).tag($0) }
             }
-            Picker("Bedeutung", selection: Binding(
-                get: { highlight.suggestedMeaning },
-                set: { meaning in apply { try $0.setHighlightMeaning(meaning, id: highlight.id, in: source) } }
-            )) {
-                Text("Offen").tag(HighlightMeaning?.none)
-                ForEach(HighlightMeaning.allCases, id: \.self) { Text($0.germanName).tag(Optional($0)) }
+            HighlightMeaningPicker(highlight: highlight, source: source) { meaning in
+                apply { try $0.setHighlightMeaning(meaning, id: highlight.id, in: source) }
             }
             ColorChoice(color: highlight.color) { color in
                 apply { try $0.setHighlightColor(color, id: highlight.id, in: source) }
             }
+            Button("Position anpassen", systemImage: "crop", action: onAdjustRect)
+                .accessibilityHint("Zeigt den Rahmen der Hervorhebung im Seitenbild zum Verschieben und Ändern der Größe")
+                .accessibilityIdentifier("adjustHighlightRectButton-\(index)")
             Button("Hervorhebung löschen", systemImage: "trash", role: .destructive, action: onDelete)
         } header: {
             Text("„\(highlight.text)“")

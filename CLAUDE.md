@@ -136,5 +136,6 @@ Vor Sitzungsende oder bei knappem Kontext hier aktualisieren.
   schneller Start (D-046, 0.0.2.9).
 - **Offen:** Geräteprüfungen MT-1.1–1.48, MT-2.1–2.12, MT-3.4–3.8, MT-3.14/3.15 und MT-S.1–S.7 (macht der Entwickler).
   Vorschläge zu `scripts/test.sh` (Simulator-Package-Lauf optional, UI-Tests parallel/filterbar) warten auf Entscheidung.
-- **Nächster Schritt:** Phase 3c Farblegende, Darstellung, Formeln – nach Zusage des Entwicklers. Datensicherung
+- **3c-1 fertig (0.0.3):** Farblegende pro Fach, Hervorhebungs-Overlay, Position anpassen, gestylte Themen (D-051, SchemaV3).
+- **Nächster Schritt:** Phase 3c-2 Formeln (0.0.4). Datensicherung
   (früher 3b) kommt in Phase 8, KI-Transkription (früher 3f) entfällt (D-048).

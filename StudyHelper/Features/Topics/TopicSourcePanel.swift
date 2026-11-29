@@ -16,6 +16,7 @@ struct TopicSourcePanel: View {
     @State private var showAssignment = false
     @State private var errorMessage: String?
     @State private var snapshotCache = DerivedValue<PageText>()
+    @State private var meaningsCache = HighlightMeaningsCache()
 
     /// The current digitization of a page, decoded once per change.
     private struct PageText {
@@ -112,9 +113,11 @@ struct TopicSourcePanel: View {
             ContentUnavailableView("Noch kein Text", systemImage: "text.page.slash", description: Text("Diese Seite wurde noch nicht erkannt. Starte die Erkennung im Import."))
         } else {
             let existing = Set(topic.entries.flatMap { [$0.text, $0.term] }.map(HighlightSuggestions.normalized).filter { !$0.isEmpty })
+            let meanings = meaningsCache.resolver(for: source, lines: page.lines, repository: repository)
             let suggestions = HighlightSuggestions.make(
                 lines: page.lines, highlights: page.highlights, sourceID: source.id,
-                digitizationID: page.digitizationID, digitizationVersion: page.version, existing: existing)
+                digitizationID: page.digitizationID, digitizationVersion: page.version, existing: existing,
+                meanings: meanings)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 4) {
                     if !suggestions.isEmpty {
@@ -134,6 +137,7 @@ struct TopicSourcePanel: View {
                 }
                 .padding(10)
             }
+            .environment(\.highlightMeanings, meanings)
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 actionBar(source: source, page: page)
@@ -278,6 +282,7 @@ private struct TakeoverLineRow: View {
     let isSelected: Bool
     let wordCount: Int?
     let onTap: () -> Void
+    @Environment(\.highlightMeanings) private var meanings
 
     var body: some View {
         let own = highlights.filter { $0.applies(to: line) }
@@ -293,7 +298,7 @@ private struct TakeoverLineRow: View {
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                     ForEach(own) { highlight in
-                        Label(highlight.visibleDescription, systemImage: highlight.kind.symbolName)
+                        Label(highlight.visibleDescription(meanings), systemImage: highlight.kind.symbolName)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -313,7 +318,7 @@ private struct TakeoverLineRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(line.spokenLabel(highlights: highlights))
+        .accessibilityLabel(line.spokenLabel(highlights: highlights, meanings: meanings))
         .accessibilityValue(isSelected ? "ausgewählt" : "")
         .accessibilityHint("Wählt die Zeile zum Übernehmen aus")
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)

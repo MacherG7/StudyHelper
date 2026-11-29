@@ -56,6 +56,8 @@ struct SubjectDetailView: View {
 
             TopicsSection(subject: subject, model: topicModel)
 
+            ColorLegendSection(subject: subject)
+
             Section {
                 ForEach(subject.confirmedTerms, id: \.self) { term in
                     Text(term)

@@ -174,6 +174,10 @@ Voraussetzung: mindestens ein Release steht in `distribution/source.json` (Sourc
 | MT-3.28 | Markiertes Wort ohne plausible Lesart (Seite 6: „za“) öffnen und „→ Wort?“ neben Wörtern prüfen | Nur „Wort ist richtig“ und Eingabefeld, höchstens 5 Vorschläge und nur echte Wörter; kein „→ Wort?“ mit Unsinn | |
 | MT-3.29 | In der Prüfansicht „Nacheinander prüfen“ tippen | „Wort 1 von N“ öffnet; nach Übernehmen / „Wort ist richtig“ folgt das nächste Wort, ohne dass das Fenster schließt; „Überspringen“ lässt es offen, „Beenden“ stoppt | |
 | MT-3.30 | App-Icon auf dem Home-Bildschirm und in den Einstellungen | Das Icon aus der Source (`distribution/icon.png`) wird angezeigt | |
+| MT-3.31 | Im Fach „Farblegende“: vorgeschlagene Farben mit Bedeutung belegen, eigene Farbe hinzufügen, löschen | Hervorhebungen dieser Farbe zeigen die Bedeutung auf allen Seiten; Unterstreichungen bleiben ohne Bedeutung | |
+| MT-3.32 | Umschalter „Hervorhebungen“ im Seitenbild (Prüfansicht, Themen, Textebene) | Rahmen und Etiketten ein/aus, Einstellung bleibt pro Fach; in der Textebene nur Umriss | |
+| MT-3.33 | Hervorhebung „Position anpassen“, dann Seite neu erkennen | Rahmen lässt sich verschieben/aufziehen, Wörter werden neu zugeordnet, Position bleibt nach dem Neuerkennen | |
+| MT-3.34 | Themen-Eintrag mit Hervorhebung ansehen | Text erscheint gestylt (fett/farbig/Textmarker), nicht nur „Hervorgehoben: …“ | |
 | MT-3.11 | Großer KI-Auftrag (z. B. Strukturierung eines Imports): App schließen, Flugmodus an und wieder aus | Auftrag läuft nach dem Öffnen weiter bzw. wartet und setzt fort; Abbrechen wirkt sofort | |
 | MT-3.12 | Kostenschätzung vor einem großen Auftrag mit echtem Modell | Schätzung liegt in der Größenordnung der tatsächlichen Kosten im Anfrage-Log | |
 | MT-3.1 | Echtes Foto einer Buchseite mit Unterstreichung, Textmarker, farbiger Schrift | Bildanalyse-Fallback erkennt Hervorhebungen, als „unsicher“ markiert | |

@@ -192,16 +192,22 @@ extension RecognizedHighlight {
     }
 
     /// "Chloroplasten, Textmarker, gelb, Wichtig" – spoken by VoiceOver.
-    var spokenDescription: String {
+    var spokenDescription: String { spokenDescription(.none) }
+
+    /// Like `spokenDescription`, with the meaning resolved by `meanings` (own choice, color legend, guess).
+    func spokenDescription(_ meanings: HighlightMeaningResolver) -> String {
         var parts = [text.isEmpty ? "Markierung" : text, kind.germanName]
         if let color, kind == .highlighter || kind == .coloredPen { parts.append(color.germanName) }
-        if let suggestedMeaning { parts.append(suggestedMeaning.germanName) }
+        if let meaning = meanings.meaning(for: self) { parts.append(meaning.germanName) }
         return parts.joined(separator: ", ")
     }
 
     /// Short visible description: "Textmarker · Wichtig".
-    var visibleDescription: String {
-        [kind.germanName, suggestedMeaning?.germanName].compactMap { $0 }.joined(separator: " · ")
+    var visibleDescription: String { visibleDescription(.none) }
+
+    /// Like `visibleDescription`, with the meaning resolved by `meanings` (own choice, color legend, guess).
+    func visibleDescription(_ meanings: HighlightMeaningResolver) -> String {
+        [kind.germanName, meanings.meaning(for: self)?.germanName].compactMap { $0 }.joined(separator: " · ")
     }
 
     var displayColor: Color {

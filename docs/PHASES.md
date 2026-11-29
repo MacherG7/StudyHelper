@@ -137,12 +137,15 @@ Teilschritte (je ein Commit und eine Beta):
 
 **3b – Datensicherung** → nach Phase 8 verschoben (D-048)
 
-**3c – Farblegende, Darstellung, Formeln**
-- [ ] Farblegende pro Fach (Farbe/Textmarker → Bedeutung), im Fach bearbeitbar; Legende ersetzt die Vermutung, Unterstreichung bleibt ohne Vermutung (D-026), Nutzerentscheidungen haben Vorrang
-- [ ] Darstellung im erkannten Text (fett, farbig, unterstrichen, Textmarker-Hintergrund) in Prüfansicht und Themenansicht
-- [ ] Hervorhebungen als einblendbares Overlay über Originalbild und digitaler Seite (Art, Farbe, Bedeutung, Sicherheit erkennbar)
-- [ ] Position einer Hervorhebung im Bild anpassen (Rahmen verschieben/aufziehen); Rest des Bearbeitens existiert
-- [ ] Formeln (Mathe, Physik, Chemie) sauber darstellen: hoch-/tiefgestellt, Brüche, Wurzeln, Pfeile; gespeichert als LaTeX-Teil im Markdown, Darstellungsweg in DECISIONS; von Hand eingeben/korrigieren
+**3c-1 – Farblegende, Hervorhebungen anzeigen und verschieben** (Version 0.0.3)
+- [x] Farblegende pro Fach (Farbe/Textmarker → Bedeutung), im Fach bearbeitbar, mit vorgeschlagenen und eigenen Farben; Legende ersetzt die Vermutung, Unterstreichung bleibt ohne Vermutung (D-026), Nutzerentscheidungen haben Vorrang (D-051)
+- [x] Darstellung im erkannten Text (fett, farbig, unterstrichen, Textmarker-Hintergrund) in Prüfansicht und Themenansicht
+- [x] Hervorhebungen als einblendbares Overlay über Originalbild und digitaler Seite (Art, Farbe, Bedeutung, Sicherheit erkennbar)
+- [x] Position einer Hervorhebung im Bild anpassen (Rahmen verschieben/aufziehen), bleibt nach erneutem Erkennen erhalten
+
+**3c-2 – Formeln** (Version 0.0.4)
+- [ ] Formeln (Mathe, Physik, Chemie) sauber darstellen (SwiftMath): hoch-/tiefgestellt, Brüche, Wurzeln, Pfeile; gespeichert als `$…$` nur in vom Nutzer korrigierten Zeilen; Formel-Editor mit Vorschau
+- [ ] Formelzeilen erkennen und nicht in Fließtext umformatieren; Chemie-Schreibweise nur bei der Anzeige; einfache Muster nur als Vorschlag im Editor
 
 **3d – Bildanalyse für Fotos und Scans**
 - [ ] Schrift- und Hintergrundfarbe je erkannter Zeile/Wort (farbiger Stift, Textmarker), Linien direkt unter Zeilen (einfach/doppelt unterstrichen), Rahmen/Kreise um Wörter; Großbuchstaben aus dem Text

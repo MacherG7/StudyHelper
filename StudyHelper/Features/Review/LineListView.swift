@@ -70,6 +70,7 @@ private struct LineRow: View {
     let onWordTap: (Int) -> Void
     let onQuickFix: (Int, String) -> Void
     let onTap: () -> Void
+    @Environment(\.highlightMeanings) private var meanings
 
     var body: some View {
         let status = line.displayStatus(hasMarks: !marked.isEmpty, isIllegible: isIllegible)
@@ -90,7 +91,7 @@ private struct LineRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(line.spokenLabel(
-                highlights: highlights, markedWords: marked.map(\.core), isIllegible: isIllegible))
+                highlights: highlights, markedWords: marked.map(\.core), isIllegible: isIllegible, meanings: meanings))
             .accessibilityValue(isSelected ? "ausgewählt" : "")
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
             .accessibilityHint("Wählt die Zeile aus, um sie zu korrigieren")
@@ -119,7 +120,7 @@ private struct LineRow: View {
                     }
                 }
                 ForEach(own) { highlight in
-                    Label(highlight.visibleDescription, systemImage: highlight.kind.symbolName)
+                    Label(highlight.visibleDescription(meanings), systemImage: highlight.kind.symbolName)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .accessibilityHidden(true)
@@ -196,6 +197,7 @@ private struct WordButton: View {
 /// Highlights without a line: shown as a list with a spoken description each.
 private struct LooseHighlights: View {
     let highlights: [RecognizedHighlight]
+    @Environment(\.highlightMeanings) private var meanings
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -207,11 +209,13 @@ private struct LooseHighlights: View {
                 .foregroundStyle(.secondary)
             ForEach(highlights) { highlight in
                 Label(
-                    highlight.text.isEmpty ? highlight.visibleDescription : "„\(highlight.text)“ · \(highlight.visibleDescription)",
+                    highlight.text.isEmpty
+                        ? highlight.visibleDescription(meanings)
+                        : "„\(highlight.text)“ · \(highlight.visibleDescription(meanings))",
                     systemImage: highlight.kind.symbolName)
                     .font(.callout)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Hervorhebung ohne Zeile: \(highlight.spokenDescription)")
+                    .accessibilityLabel("Hervorhebung ohne Zeile: \(highlight.spokenDescription(meanings))")
             }
         }
         .padding(10)

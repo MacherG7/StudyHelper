@@ -118,7 +118,8 @@ extension RecognizedLine {
     /// `markedWords` are the words of the word review (`PageWordReview.markedTokens`); `isIllegible` is an open
     /// illegible line.
     func spokenLabel(
-        highlights: [RecognizedHighlight], markedWords: [String]? = nil, isIllegible: Bool = false
+        highlights: [RecognizedHighlight], markedWords: [String]? = nil, isIllegible: Bool = false,
+        meanings: HighlightMeaningResolver = .none
     ) -> String {
         var parts = ["Zeile \(order + 1): \(text.isEmpty ? "leer" : text)."]
         // Without word review info (nil) the recognizer's line status is spoken.
@@ -133,7 +134,7 @@ extension RecognizedLine {
         }
         let own = highlights.filter { $0.applies(to: self) }
         if !own.isEmpty {
-            parts.append((own.count == 1 ? "Hervorhebung: " : "Hervorhebungen: ") + own.map(\.spokenDescription).joined(separator: "; ") + ".")
+            parts.append((own.count == 1 ? "Hervorhebung: " : "Hervorhebungen: ") + own.map { $0.spokenDescription(meanings) }.joined(separator: "; ") + ".")
         }
         return parts.joined(separator: " ")
     }

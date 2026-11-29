@@ -4,6 +4,7 @@ import SwiftUI
 /// The page image with tappable line overlays and drawn highlights; pinch or buttons to zoom.
 /// All rects are page fractions with the origin top-left (`NormalizedRect`).
 struct PageImageView: View {
+    @Environment(\.highlightMeanings) private var meanings
     let image: UIImage
     let lines: [RecognizedLine]
     let highlights: [RecognizedHighlight]
@@ -19,6 +20,10 @@ struct PageImageView: View {
     var markedRect: NormalizedRect?
     /// Which layer the image shows ("Handschrift", "Textebene"); read out as the image's accessibility value.
     var layerName: String?
+    /// False: the highlight marks are not drawn (switch "Hervorhebungen").
+    var showsHighlights = true
+    /// True on the text layer: marker highlights are drawn as an outline only, so the typeset text stays readable.
+    var highlightsAsOutline = false
 
     @State private var zoom: CGFloat = 1
     @State private var baseZoom: CGFloat = 1
@@ -65,6 +70,12 @@ struct PageImageView: View {
         .accessibilityIdentifier("pageImage")
     }
 
+    /// Text of the small label next to a highlight mark (its meaning), nil for none.
+    /// The meaning is the one resolved with the subject's color legend (user choice, then legend, then guess).
+    func meaningLabel(for highlight: RecognizedHighlight) -> String? {
+        meanings.meaning(for: highlight)?.germanName
+    }
+
     // MARK: Geometry
 
     private func fitSize(in viewport: CGSize) -> CGSize {
@@ -107,8 +118,12 @@ struct PageImageView: View {
                 .accessibilityLabel("Originalbild der Seite")
                 .accessibilityValue(layerName ?? "")
                 .accessibilityIdentifier("pageImageContent")
-            ForEach(highlights) { highlight in
-                HighlightMark(highlight: highlight, size: size)
+            if showsHighlights {
+                ForEach(highlights) { highlight in
+                    HighlightMark(
+                        highlight: highlight, size: size, label: meaningLabel(for: highlight),
+                        asOutline: highlightsAsOutline)
+                }
             }
             if let markedRect {
                 SourceMark(rect: markedRect, size: size)
@@ -234,49 +249,92 @@ private struct WordFrame: View {
     }
 }
 
-/// A highlight drawn over the page: marker fill, underline, circle, box.
+/// A highlight drawn over the page: marker fill, underline, circle, box; uncertain ones dashed, with a small label
+/// for the meaning. On the text layer (`asOutline`) a marker is drawn as an outline only.
 private struct HighlightMark: View {
     let highlight: RecognizedHighlight
     let size: CGSize
+    let label: String?
+    let asOutline: Bool
+
+    private var isUncertain: Bool { highlight.status != .confident }
+
+    private func style(_ width: CGFloat) -> StrokeStyle {
+        StrokeStyle(lineWidth: width, lineCap: .butt, dash: isUncertain ? [5, 3] : [])
+    }
 
     var body: some View {
         let r = CGRect(
             x: highlight.rect.x * size.width, y: highlight.rect.y * size.height,
             width: highlight.rect.width * size.width, height: highlight.rect.height * size.height)
         let color = highlight.displayColor
-        Group {
-            switch highlight.kind {
-            case .highlighter:
-                Rectangle().fill(color.opacity(0.6)).blendMode(.multiply)
-                    .frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY)
-            case .underline:
-                Rectangle().fill(color).frame(width: r.width, height: 3).offset(x: r.minX, y: r.maxY - 3)
-            case .doubleUnderline:
-                ZStack(alignment: .topLeading) {
-                    Rectangle().fill(color).frame(width: r.width, height: 3).offset(x: 0, y: r.height - 3)
-                    Rectangle().fill(color).frame(width: r.width, height: 3).offset(x: 0, y: r.height - 8)
-                }
-                .frame(width: r.width, height: r.height, alignment: .topLeading)
-                .offset(x: r.minX, y: r.minY)
-            case .circled:
-                Ellipse().strokeBorder(color, lineWidth: 3)
-                    .frame(width: r.width * 1.12 + 8, height: r.height * 1.4 + 4)
-                    .offset(x: r.minX - r.width * 0.06 - 4, y: r.minY - r.height * 0.2 - 2)
-            case .boxed:
-                Rectangle().strokeBorder(color, lineWidth: 2.5)
-                    .frame(width: r.width + 4, height: r.height + 2).offset(x: r.minX - 2, y: r.minY - 1)
-            case .bold, .coloredPen, .uppercase:
-                // No geometric mark in the original: a dashed underline shows the emphasized area.
-                Path { path in
-                    path.move(to: CGPoint(x: r.minX, y: r.maxY))
-                    path.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
-                }
-                .stroke(color, style: StrokeStyle(lineWidth: 2.5, lineCap: .butt, dash: [5, 3]))
-                .frame(width: size.width, height: size.height)
+        ZStack(alignment: .topLeading) {
+            mark(in: r, color: color)
+            if let label {
+                Text(label)
+                    .font(.system(size: 9, weight: .semibold))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 1)
+                    .foregroundStyle(.black)
+                    .background(color.opacity(0.85), in: Capsule())
+                    .overlay(Capsule().strokeBorder(.black.opacity(0.25), lineWidth: 0.5))
+                    .offset(x: r.minX, y: max(r.minY - 13, 0))
             }
         }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
         .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Hervorhebung: \(highlight.spokenDescription)")
+        .accessibilityValue(isUncertain ? "unsicher" : "")
+        .accessibilityIdentifier("highlightMark")
+    }
+
+    @ViewBuilder
+    private func mark(in r: CGRect, color: Color) -> some View {
+        switch highlight.kind {
+        case .highlighter:
+            if asOutline {
+                Rectangle().stroke(color, style: style(2))
+                    .frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY)
+            } else {
+                Rectangle().fill(color.opacity(isUncertain ? 0.4 : 0.6)).blendMode(.multiply)
+                    .overlay { if isUncertain { Rectangle().stroke(color, style: style(1.5)) } }
+                    .frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY)
+            }
+        case .underline:
+            line(at: r.maxY - 1.5, from: r.minX, to: r.maxX, color: color, width: 3)
+        case .doubleUnderline:
+            ZStack(alignment: .topLeading) {
+                line(at: r.maxY - 1.5, from: r.minX, to: r.maxX, color: color, width: 3)
+                line(at: r.maxY - 6.5, from: r.minX, to: r.maxX, color: color, width: 3)
+            }
+        case .circled:
+            Ellipse().stroke(color, style: style(3))
+                .frame(width: r.width * 1.12 + 8, height: r.height * 1.4 + 4)
+                .offset(x: r.minX - r.width * 0.06 - 4, y: r.minY - r.height * 0.2 - 2)
+        case .boxed:
+            Rectangle().stroke(color, style: style(2.5))
+                .frame(width: r.width + 4, height: r.height + 2).offset(x: r.minX - 2, y: r.minY - 1)
+        case .bold, .coloredPen, .uppercase:
+            // No geometric mark in the original: a dashed underline shows the emphasized area.
+            Path { path in
+                path.move(to: CGPoint(x: r.minX, y: r.maxY))
+                path.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
+            }
+            .stroke(color, style: StrokeStyle(lineWidth: 2.5, lineCap: .butt, dash: [5, 3]))
+            .frame(width: size.width, height: size.height)
+        }
+    }
+
+    private func line(at y: CGFloat, from x0: CGFloat, to x1: CGFloat, color: Color, width: CGFloat) -> some View {
+        Path { path in
+            path.move(to: CGPoint(x: x0, y: y))
+            path.addLine(to: CGPoint(x: x1, y: y))
+        }
+        .stroke(color, style: style(width))
+        .frame(width: size.width, height: size.height)
     }
 }
 

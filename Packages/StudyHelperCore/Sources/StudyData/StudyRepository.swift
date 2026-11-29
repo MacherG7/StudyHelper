@@ -79,6 +79,11 @@ public final class StudyRepository {
 
     /// Deletes the subject with all imports, sources, digitizations, corrections and topics.
     public func deleteSubject(_ subject: Subject) throws {
+        // The color legend is keyed by the subject's id (no relationship), so it is deleted explicitly.
+        let id = subject.id
+        for legend in try context.fetch(FetchDescriptor<SubjectColorLegend>(predicate: #Predicate { $0.subjectID == id })) {
+            context.delete(legend)
+        }
         context.delete(subject)
         try save()
     }
@@ -466,16 +471,20 @@ public final class StudyRepository {
         context.insert(record)
     }
 
+    /// Applies `change` to a highlight of the current digitization and records the edited `field` as a correction:
+    /// an `.add` stores the whole highlight (a moved frame replaces its `rect`), a `.modify` the changed field (a
+    /// moved frame goes to `newRect`, `rect` stays the automatic frame used for matching).
     private func updateHighlight(
-        _ id: UUID, in source: Source, field: HighlightField, _ change: (inout RecognizedHighlight) -> Void
+        _ id: UUID, in source: Source, field: HighlightField,
+        _ change: (inout RecognizedHighlight, [RecognizedLine]) throws -> Void
     ) throws {
-        try editHighlights(of: source) { highlights, _ in
+        try editHighlights(of: source) { highlights, lines in
             guard let index = highlights.firstIndex(where: { $0.id == id }) else {
                 throw StudyDataError.highlightNotFound
             }
             let before = highlights[index]
             var after = before
-            change(&after)
+            try change(&after, lines)
             after.source = .user
             after.status = .confident
 
@@ -486,13 +495,10 @@ public final class StudyRepository {
                     value.kind = after.kind
                     value.color = after.color
                     value.meaning = after.suggestedMeaning
+                    value.rect = after.rect
+                    value.text = after.text
                 case .modify, .delete:
-                    switch field {
-                    case .kind: value.kind = after.kind
-                    case .color: value.color = after.color
-                    case .meaning: value.meaning = after.suggestedMeaning
-                    }
-                    value.markChanged(field)
+                    Self.record(field, of: after, in: &value)
                 }
                 record.value = value
                 record.isUnmatched = false
@@ -500,20 +506,16 @@ public final class StudyRepository {
             } else if before.source == .user {
                 // User-created highlight without a record (older data): record it as an addition.
                 let value = HighlightCorrectionValue(
-                    id: before.id, action: .add, rect: before.rect, text: before.text,
+                    id: before.id, action: .add, rect: after.rect, text: after.text,
                     changedFields: [.kind, .color, .meaning], kind: after.kind, color: after.color,
                     meaning: after.suggestedMeaning)
                 insertCorrection(value, into: source)
                 after.correctionID = value.id
             } else {
+                // Automatic highlight: its unmoved frame and text are the key for matching after re-recognition.
                 var value = HighlightCorrectionValue(
                     action: .modify, rect: before.rect, text: before.text, originalKind: before.kind)
-                switch field {
-                case .kind: value.kind = after.kind
-                case .color: value.color = after.color
-                case .meaning: value.meaning = after.suggestedMeaning
-                }
-                value.markChanged(field)
+                Self.record(field, of: after, in: &value)
                 insertCorrection(value, into: source)
                 after.correctionID = value.id
             }
@@ -521,16 +523,29 @@ public final class StudyRepository {
         }
     }
 
+    /// Copies the edited `field` of `highlight` into a `.modify` correction and marks it changed.
+    private static func record(
+        _ field: HighlightField, of highlight: RecognizedHighlight, in value: inout HighlightCorrectionValue
+    ) {
+        switch field {
+        case .kind: value.kind = highlight.kind
+        case .color: value.color = highlight.color
+        case .meaning: value.meaning = highlight.suggestedMeaning
+        case .rect: value.newRect = highlight.rect
+        }
+        value.markChanged(field)
+    }
+
     public func setHighlightKind(_ kind: HighlightKind, id: UUID, in source: Source) throws {
-        try updateHighlight(id, in: source, field: .kind) { $0.kind = kind }
+        try updateHighlight(id, in: source, field: .kind) { h, _ in h.kind = kind }
     }
 
     public func setHighlightColor(_ color: RGBColor?, id: UUID, in source: Source) throws {
-        try updateHighlight(id, in: source, field: .color) { $0.color = color }
+        try updateHighlight(id, in: source, field: .color) { h, _ in h.color = color }
     }
 
     public func setHighlightMeaning(_ meaning: HighlightMeaning?, id: UUID, in source: Source) throws {
-        try updateHighlight(id, in: source, field: .meaning) { $0.suggestedMeaning = meaning }
+        try updateHighlight(id, in: source, field: .meaning) { h, _ in h.suggestedMeaning = meaning }
     }
 
     public func deleteHighlight(id: UUID, in source: Source) throws {
@@ -556,6 +571,33 @@ public final class StudyRepository {
             }
             highlights.remove(at: index)
         }
+    }
+
+    /// Moves a highlight of the current digitization to `rect` (recorded as a correction so it survives
+    /// re-recognition). For `.add` the new frame replaces `rect`, for `.modify` it is stored in `newRect`.
+    /// The words are reassigned like the merge does (≥ 50 % of a word inside the frame); a frame that covers no
+    /// word throws `StudyDataError.noWordsSelected` and changes nothing.
+    public func setHighlightRect(_ rect: NormalizedRect, id: UUID, in source: Source) throws {
+        try updateHighlight(id, in: source, field: .rect) { highlight, lines in
+            guard !HighlightCorrectionMerger.words(in: rect, lines: lines).references.isEmpty else {
+                throw StudyDataError.noWordsSelected
+            }
+            HighlightCorrectionMerger.move(&highlight, to: rect, lines: lines)
+        }
+    }
+
+    /// Ids of the current digitization's highlights whose meaning the user chose explicitly
+    /// (`HighlightCorrectionValue.setsMeaning`); for these the legend does not apply.
+    public func userSetMeaningIDs(for source: Source) -> Set<UUID> {
+        guard let digitization = source.currentDigitization else { return [] }
+        // Read-only: unreadable corrections are skipped here (the merge flags them).
+        let setting = Set(source.highlightCorrections.compactMap { record in
+            (try? record.decodedValue())?.setsMeaning == true ? record.id : nil
+        })
+        guard !setting.isEmpty else { return [] }
+        return Set(digitization.highlights.compactMap { h in
+            h.correctionID.flatMap { setting.contains($0) ? h.id : nil }
+        })
     }
 
     /// Creates a highlight from selected words (source `.user`).

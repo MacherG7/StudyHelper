@@ -283,7 +283,8 @@ private struct ReviewEntryRow: View {
         switch entry.kind {
         case .term:
             VStack(alignment: .leading, spacing: 2) {
-                Text(entry.term.isEmpty ? "(ohne Begriff)" : entry.term).font(.body.weight(.semibold))
+                Text(entry.term.isEmpty ? AttributedString("(ohne Begriff)") : styled(entry.term))
+                    .font(.body.weight(.semibold))
                 if !entry.definition.isEmpty { Text(entry.definition).font(.body) }
             }
             .multilineTextAlignment(.leading)
@@ -294,8 +295,13 @@ private struct ReviewEntryRow: View {
                 Text("Tabelle")
             }
         default:
-            Text(entry.displayText).font(.body).multilineTextAlignment(.leading)
+            Text(entry.styledDisplayText).font(.body).multilineTextAlignment(.leading)
         }
+    }
+
+    /// The highlighted part of the entry, styled like in the original's line text.
+    private func styled(_ text: String) -> AttributedString {
+        entry.highlight.map { $0.styled(text) } ?? AttributedString(text)
     }
 }
 

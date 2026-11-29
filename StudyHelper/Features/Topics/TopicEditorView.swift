@@ -208,7 +208,7 @@ private struct EditorEntryRow: View {
                 .frame(width: 24)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                Text(entry.displayText)
+                Text(entry.styledDisplayText)
                     .font(.body)
                     .foregroundStyle(.primary)
                     .multilineTextAlignment(.leading)
@@ -244,9 +244,15 @@ struct EntryMetaLine: View {
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(entry.origin.tint)
             if let highlight = entry.highlight {
-                Label("Hervorgehoben: \(highlight.germanDescription)", systemImage: highlight.kind.symbolName)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                // The kind and color, styled like the highlight in the line text (VoiceOver reads the row's label).
+                Label {
+                    Text(AttributedString("Hervorgehoben: ") + highlight.styled(highlight.germanDescription))
+                } icon: {
+                    Image(systemName: highlight.kind.symbolName)
+                }
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .accessibilityLabel("Hervorgehoben: \(highlight.germanDescription)")
             }
             if let sourceText {
                 Label(sourceText, systemImage: "doc.text.magnifyingglass")
@@ -264,6 +270,25 @@ struct EntryMetaLine: View {
                     .foregroundStyle(.purple)
             }
         }
+    }
+}
+
+extension EntryHighlight {
+    /// `text` styled like a highlighted word in the line text (`LineText`: bold, color, underline, marker).
+    func styled(_ text: String) -> AttributedString {
+        let word = RecognizedWord(text: text, rect: .zero)
+        let line = RecognizedLine(text: text, rect: .zero, words: [word])
+        let highlight = RecognizedHighlight(
+            text: text, kind: kind, color: color, rect: .zero, source: .user,
+            words: [WordReference(lineID: line.id, wordIndex: 0)])
+        return LineText.attributed(line: line, highlights: [highlight], marked: [])
+    }
+}
+
+extension TopicEntry {
+    /// The visible text, styled like its highlight in the original (plain without one).
+    var styledDisplayText: AttributedString {
+        highlight.map { $0.styled(displayText) } ?? AttributedString(displayText)
     }
 }
 

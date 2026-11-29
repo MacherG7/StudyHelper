@@ -5,7 +5,8 @@ import SwiftUI
 
 /// The page image with the switch "Handschrift | Textebene" above it. Wraps `PageImageView`, which keeps zoom,
 /// line overlays, tap selection and the marked area. Handwriting is the stored page image; the text layer is built
-/// by `DigitalPageStore` (cached) and shown after a short progress. The choice is remembered per subject.
+/// by `DigitalPageStore` (cached) and shown after a short progress. The choice is remembered per subject, as is the
+/// switch "Hervorhebungen" (highlight marks over the page, on by default).
 struct LayeredPageImageView: View {
     let source: Source
     /// The stored page image (handwriting layer).
@@ -24,6 +25,7 @@ struct LayeredPageImageView: View {
 
     @Environment(\.digitalPageStore) private var store
     @AppStorage private var storedMode: DigitalPageMode
+    @AppStorage private var showsHighlights: Bool
     @State private var contentCache = DerivedValue<PageContent>()
     @State private var textImage: UIImage?
     /// German message if the text layer could not be built; the handwriting is shown instead.
@@ -50,6 +52,8 @@ struct LayeredPageImageView: View {
         self.onWordTap = onWordTap
         _storedMode = AppStorage(
             wrappedValue: .handwriting, DigitalPageModePreference.key(for: source.batch?.subject?.id))
+        _showsHighlights = AppStorage(
+            wrappedValue: true, HighlightOverlayPreference.key(for: source.batch?.subject?.id))
     }
 
     /// What the text layer is built from; decoded once per change of the page's data.
@@ -81,8 +85,19 @@ struct LayeredPageImageView: View {
         let wantsText = content.available && storedMode == .textLayer
         let showsText = wantsText && textImage != nil && failure == nil
         VStack(spacing: 0) {
-            if content.available {
-                picker(wantsText: wantsText && failure == nil)
+            if content.available || !highlights.isEmpty {
+                HStack(spacing: 8) {
+                    if content.available {
+                        picker(wantsText: wantsText && failure == nil)
+                    } else {
+                        Spacer(minLength: 0)
+                    }
+                    if !highlights.isEmpty {
+                        highlightToggle
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
             }
             if let failure, wantsText {
                 InfoBanner("\(failure) Du siehst die Handschrift.", style: .warning)
@@ -93,7 +108,8 @@ struct LayeredPageImageView: View {
             PageImageView(
                 image: showsText ? (textImage ?? image) : image, lines: lines, highlights: highlights,
                 selectedLineID: $selectedLineID, onlyOpen: onlyOpen, review: review, wordsEnabled: wordsEnabled, onWordTap: onWordTap,
-                markedRect: markedRect, layerName: (showsText ? DigitalPageMode.textLayer : .handwriting).germanName)
+                markedRect: markedRect, layerName: (showsText ? DigitalPageMode.textLayer : .handwriting).germanName,
+                showsHighlights: showsHighlights, highlightsAsOutline: showsText)
                 .overlay {
                     if wantsText && isLoading {
                         ProgressView("Textebene wird erstellt…")
@@ -124,9 +140,18 @@ struct LayeredPageImageView: View {
         }
         .pickerStyle(.segmented)
         .controlSize(.small)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
         .accessibilityIdentifier("pageLayerPicker")
+    }
+
+    /// Shows or hides the highlight marks over the page (remembered per subject).
+    private var highlightToggle: some View {
+        Toggle("Hervorhebungen", systemImage: "highlighter", isOn: $showsHighlights)
+            .toggleStyle(.button)
+            .labelStyle(.iconOnly)
+            .controlSize(.small)
+            .accessibilityValue(showsHighlights ? "eingeblendet" : "ausgeblendet")
+            .accessibilityHint("Blendet die Hervorhebungen über der Seite ein oder aus")
+            .accessibilityIdentifier("highlightOverlayToggle")
     }
 
     private func loadTextLayer(wanted: Bool) async {
@@ -158,5 +183,21 @@ struct LayeredPageImageView: View {
             failure = error.localizedDescription
             isLoading = false
         }
+    }
+}
+
+/// Whether the highlight marks are drawn over the page image, remembered per subject
+/// (`@AppStorage("highlightOverlay.<subjectID>")`); on by default.
+enum HighlightOverlayPreference {
+    static func key(for subjectID: UUID?) -> String {
+        "highlightOverlay.\(subjectID?.uuidString ?? "none")"
+    }
+
+    static func isShown(for subjectID: UUID?, defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: key(for: subjectID)) as? Bool ?? true
+    }
+
+    static func set(_ shown: Bool, for subjectID: UUID?, defaults: UserDefaults = .standard) {
+        defaults.set(shown, forKey: key(for: subjectID))
     }
 }

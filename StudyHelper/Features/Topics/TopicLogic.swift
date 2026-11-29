@@ -215,10 +215,12 @@ struct HighlightSuggestion: Identifiable, Equatable {
 
 enum HighlightSuggestions {
     /// Suggestions of one page. Highlights whose text is already an entry of the topic (`existing`,
-    /// see `normalized`) are left out.
+    /// see `normalized`) are left out. The role follows the meaning resolved by `meanings` (own choice, the subject's
+    /// color legend, the guess; Phase 3c-1).
     static func make(
         lines: [RecognizedLine], highlights: [RecognizedHighlight], sourceID: UUID,
-        digitizationID: UUID?, digitizationVersion: Int?, existing: Set<String> = []
+        digitizationID: UUID?, digitizationVersion: Int?, existing: Set<String> = [],
+        meanings: HighlightMeaningResolver = .none
     ) -> [HighlightSuggestion] {
         let linesByID = Dictionary(lines.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var seen = existing
@@ -228,7 +230,7 @@ enum HighlightSuggestions {
             guard !text.isEmpty, seen.insert(normalized(text)).inserted else { continue }
             let lineIDs = highlightLineIDs(highlight, lines: lines)
             let owners = lineIDs.compactMap { linesByID[$0] }
-            let role = role(for: highlight, text: text)
+            let role = role(for: highlight, text: text, meanings: meanings)
             let reference = SourceReference(
                 sourceID: sourceID, lineIDs: lineIDs, rect: rect(of: highlight, owners: owners),
                 digitizationID: digitizationID, digitizationVersion: digitizationVersion
@@ -249,8 +251,10 @@ enum HighlightSuggestions {
         text.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased()
     }
 
-    static func role(for highlight: RecognizedHighlight, text: String) -> HighlightSuggestion.Role {
-        switch highlight.suggestedMeaning {
+    static func role(
+        for highlight: RecognizedHighlight, text: String, meanings: HighlightMeaningResolver = .none
+    ) -> HighlightSuggestion.Role {
+        switch meanings.meaning(for: highlight) {
         case .heading: return .heading
         case .term: return .term
         case .rule, .formula: return .rule
