@@ -165,23 +165,23 @@
           "NSCameraUsageDescription": "StudyHelper nutzt die Kamera, um Buchseiten und Notizen als Lernstoff zu fotografieren oder zu scannen."
         }
       },
-      "version": "0.0.2",
-      "versionDate": "2026-11-28T21:59:43Z",
-      "versionDescription": "Ungetesteter Stand (Nightly 16)",
+      "version": "0.0.3",
+      "versionDate": "2026-11-29T10:46:34Z",
+      "versionDescription": "Ungetesteter Stand (Nightly 0)",
       "downloadURL": "https://github.com/MacherG7/StudyHelper/releases/download/nightly/StudyHelper-nightly.ipa",
-      "size": 7313509,
+      "size": 7431762,
       "beta": true,
       "name": "StudyHelper Nightly",
       "subtitle": "Ungetesteter Stand zum Ausprobieren",
       "channel": "nightly",
       "versions": [
         {
-          "version": "0.0.2",
-          "buildVersion": "16",
-          "date": "2026-11-28T21:59:43Z",
-          "localizedDescription": "Ungetesteter Stand (Nightly 16)",
+          "version": "0.0.3",
+          "buildVersion": "0",
+          "date": "2026-11-29T10:46:34Z",
+          "localizedDescription": "Ungetesteter Stand (Nightly 0)",
           "downloadURL": "https://github.com/MacherG7/StudyHelper/releases/download/nightly/StudyHelper-nightly.ipa",
-          "size": 7313509,
+          "size": 7431762,
           "minOSVersion": "18.0"
         }
       ]
@@ -191,8 +191,8 @@
     {
       "title": "Aktuelle Versionen",
       "identifier": "studyhelper-versionen",
-      "caption": "Neueste: 0.0.2 Beta 16 · Stabil: noch keine · Beta: 0.0.2 Beta 16 · Nightly: 0.0.2 Nightly 16",
-      "date": "2026-11-28T22:32:46Z",
+      "caption": "Neueste: 0.0.2 Beta 16 · Stabil: noch keine · Beta: 0.0.2 Beta 16 · Nightly: 0.0.3 Nightly 0",
+      "date": "2026-11-29T10:46:34Z",
       "tintColor": "#2F64E0",
       "appID": "MiloG.StudyHelper1",
       "notify": false
