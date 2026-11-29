@@ -17,10 +17,10 @@ settings:
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "6.0"
     TARGETED_DEVICE_FAMILY: "1,2"
-    # App version A.B.C.D shown in the settings: A.B.C = MARKETING_VERSION, D = build. Raise D with
-    # scripts/bump-version.sh before every commit (D-027).
-    # Beta or Final (D-032): Xcode and every commit build a beta; scripts/beta-release.sh --final a full version.
-    STUDYHELPER_CHANNEL: Beta
+    # Version MAJOR.MINOR.PATCH (D-053): change only with scripts/bump-version.sh --set, after asking. Stage and
+    # build number are set by scripts/release.sh when it builds a release ("alpha.2"/"final", build 17); builds
+    # from Xcode keep channel "dev" and build 0 and show "(Entwicklung)" in the settings.
+    STUDYHELPER_CHANNEL: dev
     MARKETING_VERSION: "0.0.3"
     CURRENT_PROJECT_VERSION: "0"
     ENABLE_USER_SCRIPT_SANDBOXING: YES

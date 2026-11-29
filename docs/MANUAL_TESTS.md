@@ -93,7 +93,7 @@ Voraussetzung: eigene echte Exporte derselben Notiz als „bearbeitbares PDF“ 
 | MT-1.45 | Bestehende Digitalisierungen nach dem Update öffnen | Alte Seiten laden ohne Fehler (Zeilen ohne Absatz-ID); nach „Neu erkennen“ sind Absätze gesetzt | |
 | MT-1.46 | Goodnotes-Seite mit Pfeil aus dem Formwerkzeug mitten in einer Zeile („Kausalkette (→ B.S.35)“) | Der Pfeil steht im erkannten Text an der richtigen Stelle; Pfeile zwischen Kästen erscheinen nicht als Text | |
 | MT-1.47 | Ganze Zeile und einzelnes Wort unterstreichen, importieren, Prüfansicht und Themen-Vorschläge öffnen | Bedeutung „Offen“; Vorschlag bietet „Als Titel des Themas“, „Als Begriff“, „Als Kernaussage“ an; nach Wahl „Überschrift“ erscheint die Zeile als Überschrift | |
-| MT-1.48 | Einstellungen öffnen (Beta-.ipa von GitHub) | Unter „Über StudyHelper“ stehen Version (z. B. „0.0.1.2“, wie in `project.yml`) und Commit (Hash des Releases, ohne „*“) | |
+| MT-1.48 | Einstellungen öffnen (Release-.ipa von GitHub bzw. aus der Source) | Unter „Über StudyHelper“ steht die Version wie der Tag (z. B. „0.0.3-alpha.1 (Build 17)“, finales Release „0.0.3 (Build …)“, aus Xcode „0.0.3 (Entwicklung)“) und der Commit (Hash des Releases, ohne „*“) | |
 
 ---
 
@@ -120,9 +120,9 @@ Voraussetzung: mindestens ein Release steht in `distribution/source.json` (Sourc
 | MT-S.5 | Neue Version veröffentlichen (Build erhöht), Store-App aktualisieren lassen | Update wird angeboten; nach dem Update sind Fächer, Importe und Themen noch da | |
 | MT-S.6 | 7 Tage warten bzw. in der Store-App „Refresh“ | App wird aufgefrischt und startet weiter; Daten bleiben erhalten | |
 | MT-S.7 | Kamera (Scan/Foto) in der Source-Installation | Systemabfrage mit dem deutschen Text; Scannen funktioniert | |
-| MT-S.8 | Source in StikStore neu laden | „StudyHelper Beta“ trägt die Beta-Markierung; News „Aktuelle Versionen“ nennt neueste, stabile und Beta-Version | |
-| MT-S.10 | Nightly in StikStore (Eintrag „StudyHelper Nightly“) installieren, danach die getestete Beta | Nightly mit Beta-Markierung sichtbar; Einstellungen zeigen „(Nightly)“; die Beta ersetzt sie als Update, Daten bleiben | |
-| MT-S.9 | Nach der ersten Vollversion: Source in StikStore, SideStore und AltStore | Zwei Einträge „StudyHelper“ (ohne Beta-Markierung) und „StudyHelper Beta“; beide installieren dieselbe App (Daten bleiben), kein Fehler wegen gleicher App-ID – sonst D-042 überdenken | |
+| MT-S.8 | Source in StikStore neu laden | Je Stufe ein Eintrag („StudyHelper“ ohne, „StudyHelper RC/Beta/Alpha/Nightly“ mit Beta-Markierung, soweit schon Versionen da sind); News „Aktuelle Versionen“ nennt die neueste Version jeder Stufe | |
+| MT-S.10 | Nightly aus „StudyHelper Nightly“ installieren, danach eine Alpha aus „StudyHelper Alpha“ | Einstellungen zeigen „0.0.3-nightly.N (Build …)“ bzw. „0.0.3-alpha.N (Build …)“; die höhere Build-Nummer wird als Update angeboten, Daten bleiben | |
+| MT-S.9 | Nach dem ersten finalen Release: Source in StikStore, SideStore und AltStore | Release steht in allen Stufen-Einträgen (soweit dort keine höhere Version steht); alle installieren dieselbe App (Daten bleiben), kein Fehler wegen gleicher App-ID – sonst D-053 überdenken | |
 
 ---
 

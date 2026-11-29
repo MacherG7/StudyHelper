@@ -29,6 +29,12 @@ scripts/make-fixtures.sh    # synthetische Goodnotes-Test-PDFs neu erzeugen
 scripts/check-secrets.sh    # nach API-Keys in Dateien suchen
 scripts/bench-recognition.sh v2 --baseline v1   # Erkennung auf LocalSamples/ messen und vergleichen (D-022)
 scripts/build-ipa.sh        # unsignierte .ipa nach build/ipa/ (eine signierte gibt es nicht, D-030)
+scripts/publish.sh          # nach jedem Commit: Secret-Check, Commits pushen, Xcode-Checkout nachziehen (keine Tags/Releases)
+scripts/release.sh nightly --notes=DATEI   # Stufe lokal vorbereiten: nightly|alpha|beta|rc (--dry-run zum Prüfen)
+scripts/release.sh final --notes=DATEI --confirmed   # finales Release, nur nach ausdrücklichem OK des Entwicklers
+scripts/release.sh push <tag>...   # nach OK: Tags, GitHub Releases mit .ipa, zuletzt Commits mit Source veröffentlichen
+scripts/release.sh discard <tag>   # vorbereitetes, nicht veröffentlichtes Release verwerfen
+scripts/bump-version.sh --set A.B.C   # neue Version, nur nach Rückfrage (--show zeigt die aktuelle)
 ```
 
 Simulator: `SIM_DEVICE` (Standard „iPhone 17“), iPad: `IPAD_DEVICE`.
@@ -83,17 +89,19 @@ docs/                           Spezifikation, Plan, Phasen, Entscheidungen, man
 
 ## Release-Prozess
 
-Dieser Abschnitt ersetzt den früheren Ablauf (A.B.C.D-Versionen, automatische Beta-Releases nach jedem Commit,
-`publish.sh --final`, D-027/D-028/D-032/D-033/D-039/D-045). Es gibt keine `CHANGELOG.md`.
+Stufen nach D-053; ersetzt den früheren Ablauf (A.B.C.D, automatische Beta nach jedem Commit, `--final`). Es gibt keine
+`CHANGELOG.md`.
 
-**Version und Tag.** Semantic Versioning `MAJOR.MINOR.PATCH` = `MARKETING_VERSION` in `project.yml`. Die Stufe steht
-nur im Git-Tag als Suffix mit fortlaufender Nummer: `v<Version>-<stufe>.<n>`, nur das finale Release heißt `v<Version>`.
-Die Nummer zählt pro Version und Stufe hoch und beginnt bei einer neuen Version wieder bei 1. Tags sind annotiert
-(`git tag -a`).
+**Version und Tag.** Semantic Versioning `MAJOR.MINOR.PATCH` = `MARKETING_VERSION` in `project.yml` (ändern nur mit
+`scripts/bump-version.sh --set`, nach Rückfrage). Die Stufe steht nur im Git-Tag als Suffix mit fortlaufender Nummer:
+`v<Version>-<stufe>.<n>`, nur das finale Release heißt `v<Version>`. Die Nummer zählt pro Version und Stufe hoch und
+beginnt bei einer neuen Version wieder bei 1. Tags sind annotiert. Die Build-Nummer vergibt `release.sh` beim Bau
+fortlaufend über die ganze Source; `project.yml` bleibt bei Build 0. Die App zeigt die Version wie den Tag
+(„0.0.3-alpha.2 (Build 17)“, aus Xcode „0.0.3 (Entwicklung)“).
 
 | Stufe | Wann | Voraussetzung | Tag |
 |---|---|---|---|
-| Nightly | nach jedem Commit, der App-Code ändert | Projekt baut (`scripts/build.sh`); keine Testläufe nötig | `v1.2.0-nightly.7` |
+| Nightly | nach jedem Commit, der App-Code ändert | Projekt baut; keine Testläufe nötig | `v1.2.0-nightly.7` |
 | Alpha | nachdem neue Funktionen hinzugefügt oder bestehende geändert wurden | Tests für diese Funktionen geschrieben/angepasst und grün | `v1.2.0-alpha.3` |
 | Beta | nach mehreren Alphas, sobald eine Alpha ohne bekannte schwere Fehler läuft | alle Tests grün (`scripts/test.sh --ui`), keine offenen schweren Bugs | `v1.2.0-beta.1` |
 | Release Candidate | wenn die Beta keine bekannten kritischen Bugs mehr hat | seit der Beta nur Bugfixes, keine neuen Funktionen; alle Tests grün | `v1.2.0-rc.1` |
@@ -101,29 +109,31 @@ Die Nummer zählt pro Version und Stufe hoch und beginnt bei einer neuen Version
 
 **Regeln für mich:**
 - Commits, die nur Doku, Kommentare oder Konfiguration außerhalb des App-Codes ändern, bekommen keine Nightly.
-- Nightly: nur der Git-Tag – kein GitHub Release, kein Source-Eintrag.
-- Alpha, Beta, RC und Release bekommen beides: GitHub Release und Source-Eintrag (unten).
-- Schlägt bei Alpha, Beta oder RC ein Test fehl: nicht taggen, dem Entwickler den Fehler melden.
-- Das finale Release nie selbstständig erstellen; nur vorschlagen, wenn ein RC bereit ist.
+- Jede Stufe, auch Nightly, bekommt einen Git-Tag, ein GitHub Release mit `.ipa` und einen Source-Eintrag (D-053).
+- Vorbereiten mit `scripts/release.sh <stufe> --notes=DATEI`: prüft die Voraussetzung, lässt ab Alpha alle Tests mit
+  UI-Tests laufen, baut die `.ipa`, trägt sie in die Source ein (lokaler Commit „Source: …“), setzt den Tag und zeigt
+  die Notes. Lehnt der Entwickler ab: `scripts/release.sh discard <tag>`. Ob eine Alpha alle neuen/geänderten Funktionen mit Tests abdeckt und ob seit der
+  Beta nur Bugfixes kamen, prüfe ich selbst vorher.
+- Schlägt bei Alpha, Beta oder RC ein Test fehl: nicht taggen (das Skript bricht ab), dem Entwickler den Fehler melden.
+- Das finale Release nie selbstständig erstellen; nur vorschlagen, wenn ein RC bereit ist (`final --confirmed` erst
+  nach seinem OK).
 - Tags pushen (auch Nightly-Tags), GitHub Releases erstellen und die geänderte Source-Datei pushen nur nach OK des
-  Entwicklers. Bis dahin alles lokal vorbereiten (Tag, `.ipa`, Release-Notes, Source-Eintrag) und die Release-Notes zeigen.
+  Entwicklers (`scripts/release.sh push <tag>`; es lehnt ab, solange die Source noch andere, nicht freigegebene
+  Releases enthält). Bis dahin liegt alles lokal (`build/release/<tag>/`); ich zeige ihm
+  die Release-Notes. Normale Commits pusht `scripts/publish.sh`; Commits mit Source-Änderung lehnt es ab.
 
-**GitHub Release** (ab Alpha): `gh release create <tag> build/ipa/<datei>.ipa --title "StudyHelper <Version> <Stufe> <n>"
---notes-file <notes>`; Alpha, Beta und RC mit `--prerelease`, nur das finale Release ohne. Die `.ipa` kommt unsigniert
-aus `scripts/build-ipa.sh` (D-030) und hängt als Asset am Release.
+**GitHub Release:** Tag `<tag>`, Titel „StudyHelper 1.2.0 Alpha 3“ bzw. „StudyHelper 1.2.0“, Asset
+`StudyHelper-<Tag ohne v>.ipa` (unsigniert, D-030), Notes aus der Datei. Nightly, Alpha, Beta und RC als Pre-release,
+nur das finale Release nicht (dann „Latest“).
 
-**Source-Eintrag** (ab Alpha) in `distribution/source.json`: neuer Eintrag in `apps[].versions[]`, **oben** in der
-Liste, mit `version`, `date` (ISO 8601), `localizedDescription` (die Release-Notes), `downloadURL`
-(`https://github.com/MacherG7/StudyHelper/releases/download/<tag>/<datei>.ipa`) und `size` (Bytes der `.ipa`).
+**Source-Eintrag** in `distribution/source.json`: neuer Eintrag **oben** in `apps[].versions[]` mit `version`,
+`buildVersion`, `date`, `localizedDescription` (die Release-Notes), `downloadURL`
+(`https://github.com/MacherG7/StudyHelper/releases/download/<tag>/<asset>`) und `size`. Ein App-Eintrag pro Stufe
+(„StudyHelper“, „StudyHelper RC“, „… Beta“, „… Alpha“, „… Nightly“); ein Release steht in seinem Eintrag und in jedem
+niedrigeren, dessen neueste Version nicht höher ist (`distribution/README.md`).
 
-**Release-Notes:** für Nutzer, kurz, auf Deutsch, gegliedert in „Neu“, „Geändert“ und „Behoben“ (leere Abschnitte
-weglassen). GitHub Release und Source-Eintrag haben denselben Text.
-
-**Noch offen / Übergang:** `scripts/bump-version.sh`, `nightly-release.sh`, `publish.sh`, `beta-release.sh` und
-`release.sh` setzen noch den alten Ablauf um und werden für Releases nicht benutzt, bis sie angepasst sind; bis dahin
-Tag, GitHub Release und Source-Eintrag von Hand. Mit dem Entwickler klären: welcher App-Eintrag der Source (bisher
-„StudyHelper Beta“ und „StudyHelper Nightly“) welche Stufe bekommt, und wie `buildVersion`/`CURRENT_PROJECT_VERSION`
-pro Stufe gesetzt wird, damit SideStore/AltStore die Einträge unterscheiden.
+**Release-Notes:** für Nutzer, kurz, auf Deutsch, gegliedert in „Neu“, „Geändert“ und „Behoben“ (als Überschriften,
+leere Abschnitte weglassen). GitHub Release und Source-Eintrag haben denselben Text.
 
 ## Stand
 
@@ -160,5 +170,7 @@ Vor Sitzungsende oder bei knappem Kontext hier aktualisieren.
 - **Offen:** Geräteprüfungen MT-1.1–1.48, MT-2.1–2.12, MT-3.4–3.8, MT-3.14/3.15 und MT-S.1–S.7 (macht der Entwickler).
   Vorschläge zu `scripts/test.sh` (Simulator-Package-Lauf optional, UI-Tests parallel/filterbar) warten auf Entscheidung.
 - **3c-1 fertig (0.0.3):** Farblegende pro Fach, Hervorhebungs-Overlay, Position anpassen, gestylte Themen (D-051, SchemaV3).
+- **Release-Stufen (D-053):** Nightly/Alpha/Beta/RC/Release mit `scripts/release.sh`, ein Source-Eintrag pro Stufe,
+  Build-Nummer beim Release; ersetzt das automatische Beta-Release. Erste Tags nach neuem Schema ab 0.0.3.
 - **Nächster Schritt:** Phase 3c-2 Formeln (0.0.4). Datensicherung
   (früher 3b) kommt in Phase 8, KI-Transkription (früher 3f) entfällt (D-048).

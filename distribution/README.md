@@ -2,11 +2,11 @@
 
 SideStore, AltStore (Classic) und StikStore lesen dasselbe Source-Format („AltSource“, JSON). Eine Source
 reicht für alle drei. Die App wird beim Installieren mit der Apple-ID des jeweiligen Geräts signiert
-und von der Store-App alle 7 Tage aufgefrischt. Hintergrund: `docs/DECISIONS.md` D-024 und D-034.
+und von der Store-App alle 7 Tage aufgefrischt. Hintergrund: `docs/DECISIONS.md` D-024, D-034 und D-053.
 
 | Datei | Zweck |
 |---|---|
-| `source.json` | Die Source. Jedes Release trägt sich hier selbst ein (`scripts/beta-release.sh`). |
+| `source.json` | Die Source. Jedes Release trägt sich hier ein (`scripts/release.sh`, D-053). |
 | `icon.svg`, `icon.png` | Icon der Source und der App in der Source (1024 × 1024, Platzhalter) |
 
 Das Repository `MacherG7/StudyHelper` ist öffentlich: Source, Icon und die `.ipa` der Releases sind ohne
@@ -14,29 +14,32 @@ Anmeldung abrufbar, wie es die Store-Apps brauchen. Die `.ipa` ist immer unsigni
 
 ## Neue Version in die Source
 
-Passiert automatisch: `scripts/publish.sh` baut nach einem Commit mit Änderungen an der App die `.ipa`,
-legt das Release `v<A.B.C.D>` an (Beta, oder Vollversion mit `--final`) und trägt es danach mit Größe,
-Mindest-iOS, Datenschutz-Texten und Entitlements in `source.json` ein – als eigener Commit
-„Source: …“, der gleich mit hochgeladen wird.
+`scripts/release.sh <stufe> --notes=DATEI` (Stufe `nightly`, `alpha`, `beta`, `rc` oder `final`) baut die `.ipa` mit
+der nächsten Build-Nummer, trägt sie mit Größe, Mindest-iOS, Datenschutz-Texten, Entitlements und den Release-Notes
+in `source.json` ein und committet das lokal als „Source: …“. Hochgeladen wird erst nach OK des Entwicklers mit
+`scripts/release.sh push <tag>`: erst Tag und GitHub Release mit der `.ipa` (`StudyHelper-<Tag ohne v>.ipa`), zuletzt
+der Commit mit der Source – so zeigt die Source nie auf eine fehlende `.ipa`. Ein abgelehntes Release verwirft
+`scripts/release.sh discard <tag>`.
+Ablauf und Voraussetzungen der Stufen: `CLAUDE.md`, Abschnitt „Release-Prozess“.
 
-## Stabil und Beta (D-042)
+## Ein Eintrag pro Stufe (D-053)
 
-StikStore markiert einen ganzen App-Eintrag als Beta (`"beta": true`), nicht einzelne Versionen. Die Source
-hat deshalb zwei Einträge mit derselben App-ID `MiloG.StudyHelper1` (eine App, dieselben Daten):
+StikStore markiert einen ganzen App-Eintrag als Beta (`"beta": true`), nicht einzelne Versionen (D-042). Die Source
+hat deshalb einen Eintrag pro Stufe, alle mit derselben App-ID `MiloG.StudyHelper1` (eine App, dieselben Daten):
 
-| Eintrag | `beta` | Versionen |
+| Eintrag | `beta` | `channel` |
 |---|---|---|
-| „StudyHelper Beta“ | `true` | jede Version, neueste zuerst – die oberste ist die neueste insgesamt („latest“) |
-| „StudyHelper Nightly“ | `true` (`"channel": "nightly"`) | nur die neueste Nightly: ungetesteter Stand, vor den Tests veröffentlicht (`scripts/nightly-release.sh`, Release `nightly`, D-045) |
-| „StudyHelper“ | `false` | nur Vollversionen – die oberste ist die neueste stabile („latest-stable“); erscheint mit der ersten Vollversion (`scripts/publish.sh --final`) |
+| „StudyHelper“ | `false` | `release` |
+| „StudyHelper RC“ | `true` | `rc` |
+| „StudyHelper Beta“ | `true` | `beta` (ältere Source ohne `channel`) |
+| „StudyHelper Alpha“ | `true` | `alpha` |
+| „StudyHelper Nightly“ | `true` | `nightly` |
 
-Die News „Aktuelle Versionen“ nennt bei jedem Release die neueste, die neueste stabile und die neueste Beta.
-
-Nachtragen für ein schon vorhandenes Release:
-
-```bash
-scripts/beta-release.sh --source-only --tag=v0.0.1.7
-```
+Ein Release steht in seinem Eintrag und in jedem niedrigeren (Release → RC → Beta → Alpha → Nightly), dessen neueste
+Version (MAJOR.MINOR.PATCH) nicht höher ist: Release 0.0.4 erscheint auch unter Nightly, wenn dort 0.0.4-nightly.5
+steht, Release 0.0.3 nicht. Ein Eintrag entsteht mit seiner ersten Version. Die Build-Nummer läuft über alle
+Einträge weiter (`scripts/update-source.py --next-build`), damit Version und Build nie doppelt vorkommen. Die News
+„Aktuelle Versionen“ nennt die neueste Version jeder Stufe.
 
 Prüfen ohne Änderung: `scripts/update-source.py --check distribution/source.json` (läuft auch in `scripts/test.sh`).
 

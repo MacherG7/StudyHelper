@@ -1,25 +1,34 @@
 import Foundation
 
-/// The app version as shown in the settings: "A.B.C.D" = version (CFBundleShortVersionString) plus build
-/// (CFBundleVersion), both from project.yml (docs/DECISIONS.md D-027), with "(Beta)" unless the build is a full
-/// version (StudyHelperChannel "Final", D-032) or "(Nightly)" for an untested nightly build (D-045).
+/// The app version as shown in the settings, like the release tag (docs/DECISIONS.md D-053):
+/// "0.0.3-alpha.2 (Build 17)" for a stage release, "0.0.3 (Build 18)" for the final release and
+/// "0.0.3 (Entwicklung)" for a build from Xcode. The version (CFBundleShortVersionString) comes from project.yml;
+/// stage and build number are set by scripts/build-ipa.sh when a release is built (StudyHelperChannel
+/// "alpha.2" or "final", CFBundleVersion).
 enum AppVersion {
+    enum Stage: Equatable {
+        case development
+        /// "nightly.3", "alpha.2", "beta.1" or "rc.1" – the suffix of the release tag.
+        case prerelease(String)
+        case final
+    }
+
+    static func stage(info: [String: Any]?) -> Stage {
+        guard let channel = info?["StudyHelperChannel"] as? String else { return .development }
+        if channel == "final" { return .final }
+        if channel.wholeMatch(of: /(nightly|alpha|beta|rc)\.[1-9][0-9]*/) != nil { return .prerelease(channel) }
+        return .development
+    }
+
     static func display(info: [String: Any]?) -> String {
         let version = (info?["CFBundleShortVersionString"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "unbekannt"
-        var text = version
-        if let build = info?["CFBundleVersion"] as? String, !build.isEmpty { text += ".\(build)" }
-        if isNightly(info: info) { return "\(text) (Nightly)" }
-        return isBeta(info: info) ? "\(text) (Beta)" : text
-    }
-
-    /// Every build is a beta except a full version built with `scripts/beta-release.sh --final`.
-    static func isBeta(info: [String: Any]?) -> Bool {
-        (info?["StudyHelperChannel"] as? String) != "Final"
-    }
-
-    /// Untested build published before the tests (`scripts/nightly-release.sh`, D-045).
-    static func isNightly(info: [String: Any]?) -> Bool {
-        (info?["StudyHelperChannel"] as? String) == "Nightly"
+        let build = (info?["CFBundleVersion"] as? String).flatMap { $0.isEmpty || $0 == "0" ? nil : $0 }
+        let buildSuffix = build.map { " (Build \($0))" } ?? ""
+        switch stage(info: info) {
+        case .development: return "\(version) (Entwicklung)"
+        case .prerelease(let suffix): return "\(version)-\(suffix)\(buildSuffix)"
+        case .final: return "\(version)\(buildSuffix)"
+        }
     }
 
     static var current: String { display(info: Bundle.main.infoDictionary) }

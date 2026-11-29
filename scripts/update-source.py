@@ -1,25 +1,29 @@
 #!/usr/bin/env python3
 """Maintains the app source for SideStore, AltStore and StikStore (distribution/source.json).
 
-    scripts/update-source.py --ipa build/ipa/StudyHelper-0.0.1.7.ipa --source distribution/source.json \
-        --repo MacherG7/StudyHelper [--channel beta|final] [--output OUT.json] [--notes TEXT] [--replace]
+    scripts/update-source.py --ipa build/release/v0.0.3-alpha.1/StudyHelper-0.0.3-alpha.1.ipa \
+        --source distribution/source.json --repo MacherG7/StudyHelper --tag v0.0.3-alpha.1 \
+        --notes-file notes.md [--output OUT.json] [--date ISO] [--replace]
+    scripts/update-source.py --next-build distribution/source.json
+    scripts/update-source.py --describe v0.0.3-alpha.1
     scripts/update-source.py --check distribution/source.json
 
-Update mode reads bundle ID, version, build, minimum iOS, privacy keys and entitlements straight from
-the .ipa, adds a new version entry (newest first) with size and SHA-256, and points all URLs at the
-public repository: source and icon in its distribution/ folder, the .ipa from the release v<A.B.C.D> that
-scripts/beta-release.sh creates (D-034). On success it prints shell assignments (TAG, ASSET, TITLE, VERSION,
-BUILD) for scripts/beta-release.sh; messages go to stderr. Format: faq.altstore.io "Make a Source"
-(see docs/DECISIONS.md D-024). AltStore refuses to install an app whose bundle ID, version, build or
+Stage releases (docs/DECISIONS.md D-053, CLAUDE.md "Release-Prozess"): the tag carries version and stage,
+v<MAJOR.MINOR.PATCH>-<nightly|alpha|beta|rc>.<n> or v<MAJOR.MINOR.PATCH> for the final release. The .ipa of a
+release is StudyHelper-<tag without v>.ipa on the GitHub release <tag>.
+
+Update mode reads bundle ID, version, build, minimum iOS, privacy keys and entitlements straight from the .ipa
+and adds a version entry (newest first) with size; the URLs point at the public repository. Format:
+faq.altstore.io "Make a Source" (D-024). AltStore refuses to install an app whose bundle ID, version, build or
 hash differ from the source, or whose entitlements/privacy keys are not all listed in the source.
 
-Channels (D-042): StikStore marks a whole app entry as beta ("beta": true), not single versions. The source
-therefore has up to two entries with the same bundle ID: "StudyHelper Beta" (beta: true) with every release,
-newest first – its newest version is the latest overall – and, from the first full version on,
-"StudyHelper" (beta: false) with only full versions (latest stable). A news item "studyhelper-versionen"
-names the latest, the latest stable and the latest beta version.
-A third entry "StudyHelper Nightly" ("beta": true, "channel": "nightly", D-045) holds only the newest untested
-build that scripts/nightly-release.sh publishes before the tests (rolling GitHub release "nightly").
+Channels (D-053): one source with one app entry per stage, all with the same bundle ID: "StudyHelper" (release,
+"beta": false), "StudyHelper RC", "StudyHelper Beta", "StudyHelper Alpha" and "StudyHelper Nightly" ("beta":
+true; StikStore marks whole entries, D-042). A release goes into the entry of its stage and into every entry of a
+lower stage whose newest version (MAJOR.MINOR.PATCH) is not higher than its own: a final 0.0.4 also appears under
+Nightly when the newest nightly there is 0.0.4-nightly.5, a final 0.0.3 does not. Entries are created with their
+first version. Build numbers run across all entries (--next-build), so version and build never repeat.
+A news item "studyhelper-versionen" names the newest version of every channel.
 """
 import argparse, datetime, hashlib, json, plistlib, posixpath, re, shlex, struct, sys, zipfile
 
@@ -134,6 +138,68 @@ def read_ipa(path):
     }
 
 
+# --- Stages, tags and names ----------------------------------------------------------------------
+
+STAGES = ("nightly", "alpha", "beta", "rc", "release")      # lowest first
+PRERELEASE_STAGES = STAGES[:-1]
+TAG_PATTERN = re.compile(r"^v(\d+\.\d+\.\d+)(?:-(nightly|alpha|beta|rc)\.([1-9]\d*))?$")
+STAGE_LABELS = {"nightly": "Nightly", "alpha": "Alpha", "beta": "Beta", "rc": "RC", "release": "Release"}
+ENTRY_NAMES = {"release": "StudyHelper", "rc": "StudyHelper RC", "beta": "StudyHelper Beta",
+               "alpha": "StudyHelper Alpha", "nightly": "StudyHelper Nightly"}
+SUBTITLES = {"release": "Lernstoff digitalisieren und lernen",
+             "rc": "Release-Kandidat: nur noch Fehlerkorrekturen",
+             "beta": "Vorabversion ohne bekannte schwere Fehler",
+             "alpha": "Neue Funktionen, getestet, noch nicht fertig",
+             "nightly": "Ungetesteter Stand zum Ausprobieren"}
+# Closing paragraph of an entry's description (replaces the one that names the minimum iOS).
+CLOSING = {"release": "Benötigt iOS %s oder neuer.",
+           "rc": "Release-Kandidat, benötigt iOS %s oder neuer.",
+           "beta": "Beta-Version, benötigt iOS %s oder neuer.",
+           "alpha": "Alpha-Version: neue Funktionen, getestet, aber noch nicht fertig. Benötigt iOS %s oder neuer.",
+           "nightly": "Ungetesteter Zwischenstand, kann Fehler enthalten. Benötigt iOS %s oder neuer."}
+NEWS_ID = "studyhelper-versionen"
+
+
+def parse_tag(tag):
+    """(version, stage, number) of a release tag; stage "release" and number None for the final release."""
+    match = TAG_PATTERN.match(tag or "")
+    if not match:
+        raise SourceError("Tag muss vA.B.C oder vA.B.C-<nightly|alpha|beta|rc>.<n> sein: %r" % tag)
+    version, stage, number = match.groups()
+    return version, stage or "release", int(number) if number else None
+
+
+def asset_name(tag):
+    parse_tag(tag)
+    return "StudyHelper-%s.ipa" % tag[1:]
+
+
+def display_name(tag):
+    """Release name as on GitHub: "0.0.3 Alpha 2", "0.0.3 RC 1", "0.0.3" (final)."""
+    version, stage, number = parse_tag(tag)
+    return version if stage == "release" else "%s %s %d" % (version, STAGE_LABELS[stage], number)
+
+
+def version_key(version):
+    try:
+        return tuple(int(part) for part in str(version).split("."))
+    except ValueError:
+        raise SourceError("Version ist nicht MAJOR.MINOR.PATCH: %r" % version)
+
+
+def tag_of(entry):
+    """Release tag a version entry downloads from (its downloadURL), or None."""
+    match = re.search(r"/releases/download/([^/]+)/[^/]+$", entry.get("downloadURL", ""))
+    return match.group(1) if match else None
+
+
+def version_name(entry):
+    tag = tag_of(entry)
+    if tag and TAG_PATTERN.match(tag):
+        return display_name(tag)
+    return "%s (%s)" % (entry.get("version"), entry.get("buildVersion"))   # releases before D-053
+
+
 # --- Updating the source -----------------------------------------------------------------------
 
 def urls(repo):
@@ -148,180 +214,171 @@ def urls(repo):
     }
 
 
-def release_names(meta):
-    # Same names as the beta/full releases of scripts/beta-release.sh: v<A.B.C>.<D>, StudyHelper-<A.B.C>.<D>.ipa.
-    tag = "v%s.%s" % (meta["version"], meta["buildVersion"])
-    asset = "StudyHelper-%s.%s.ipa" % (meta["version"], meta["buildVersion"])
-    return tag, asset
+def channel_of(app):
+    """Stage of an app entry; entries from before D-053 have no "channel" (then "beta" decides)."""
+    return app.get("channel") or ("beta" if app.get("beta") else "release")
 
 
-CHANNELS = ("beta", "final", "nightly")
-NIGHTLY_TAG = "nightly"
-NIGHTLY_ASSET = "StudyHelper-nightly.ipa"
-NEWS_ID = "studyhelper-versionen"
-
-
-def display_name(version, build, final, nightly=False):
-    """Name of a release as on GitHub: "0.0.2 Beta 6", "0.0.2 Nightly 7" or "1.0" (A.B.0 → A.B, D-032)."""
-    name = version[:-2] if version.endswith(".0") and version.count(".") == 2 else version
-    if nightly:
-        return "%s Nightly %s" % (name, build)
-    return name if final else "%s Beta %s" % (name, build)
-
-
-def is_nightly(app):
-    return app.get("channel") == "nightly"
-
-
-def entries(source, bundle_id):
-    """(stable, beta) app entries of `bundle_id`; either may be None."""
-    apps = [a for a in source.get("apps", []) if a.get("bundleIdentifier") == bundle_id and not is_nightly(a)]
-    stable = next((a for a in apps if not a.get("beta")), None)
-    beta = next((a for a in apps if a.get("beta")), None)
-    return stable, beta
-
-
-def nightly_entry(source, bundle_id):
+def entry(source, bundle_id, stage):
     return next((a for a in source.get("apps", [])
-                 if a.get("bundleIdentifier") == bundle_id and is_nightly(a)), None)
+                 if a.get("bundleIdentifier") == bundle_id and channel_of(a) == stage), None)
 
 
-def stable_entry_from(beta):
-    """The stable entry, created from the beta entry with the first full version (D-042)."""
-    app = {k: v for k, v in beta.items() if k not in ("versions", "beta", "name", "subtitle")}
-    app["name"] = beta["name"].removesuffix(" Beta")
-    app["subtitle"] = beta.get("subtitle", "")
-    app["beta"] = False
+def _new_entry(source, bundle_id, stage):
+    """App entry for `stage`, copied from another entry of the app; inserted so that higher stages come first."""
+    apps = source.setdefault("apps", [])
+    model = next((a for a in apps if a.get("bundleIdentifier") == bundle_id), None)
+    if model is None:
+        raise SourceError("Bundle-ID %s der .ipa steht nicht in der Source." % bundle_id)
+    app = {k: v for k, v in model.items()
+           if k not in ("versions", "name", "subtitle", "beta", "channel", "version", "versionDate",
+                        "versionDescription", "downloadURL", "size")}
+    app["name"] = ENTRY_NAMES[stage]
+    app["beta"] = stage != "release"
+    app["channel"] = stage
     app["versions"] = []
+    rank = STAGES.index(stage)
+    position = next((i for i, a in enumerate(apps)
+                     if a.get("bundleIdentifier") == bundle_id and STAGES.index(channel_of(a)) < rank), len(apps))
+    apps.insert(position, app)
     return app
 
 
-def _insert(app, entry, replace):
+def _label_entry(app, stage, min_os):
+    """Stage-specific subtitle, "channel" and closing line of the description (entries copied from another stage
+    or from before D-053 would otherwise describe themselves as beta)."""
+    app["channel"] = stage
+    app["subtitle"] = SUBTITLES[stage]
+    major = (min_os or "18").split(".")[0]
+    paragraphs = [p for p in str(app.get("localizedDescription", "")).split("\n\n") if p.strip()]
+    if paragraphs and "benötigt ios" in paragraphs[-1].lower():
+        paragraphs.pop()
+    app["localizedDescription"] = "\n\n".join(paragraphs + [CLOSING[stage] % major])
+
+
+def _insert(app, version_entry, replace):
     versions = app.setdefault("versions", [])
-    key = (entry["version"], entry["buildVersion"])
+    key = (version_entry["version"], version_entry["buildVersion"])
     same = [v for v in versions if (v.get("version"), v.get("buildVersion")) == key]
     if same and not replace:
         raise SourceError(
-            "Version %s (%s) steht schon in der Source. MARKETING_VERSION oder CURRENT_PROJECT_VERSION in "
-            "project.yml erhöhen (oder --replace)." % key)
+            "Version %s (%s) steht schon in „%s“. Build-Nummer mit --next-build vergeben (oder --replace)."
+            % (key + (app.get("name"),)))
     versions[:] = [v for v in versions if v not in same]
-    versions.insert(0, dict(entry))
+    versions.insert(0, dict(version_entry))
     # Legacy fields mirrored from the newest version for older SideStore/AltStore releases.
-    app["version"] = entry["version"]
-    app["versionDate"] = entry["date"]
-    app["versionDescription"] = entry["localizedDescription"]
-    app["downloadURL"] = entry["downloadURL"]
-    app["size"] = entry["size"]
+    app["version"] = version_entry["version"]
+    app["versionDate"] = version_entry["date"]
+    app["versionDescription"] = version_entry["localizedDescription"]
+    app["downloadURL"] = version_entry["downloadURL"]
+    app["size"] = version_entry["size"]
 
 
-def update_news(source, bundle_id, date):
-    _update_news(source, bundle_id, date)
-    nightly = nightly_entry(source, bundle_id)
-    if nightly and nightly.get("versions") and source.get("news") and source["news"][0].get("identifier") == NEWS_ID:
-        v = nightly["versions"][0]
-        source["news"][0]["caption"] += " · Nightly: %s" % display_name(v["version"], v["buildVersion"], False, True)
+def targets_for(source, bundle_id, version, stage):
+    """Stages whose entry gets the release: its own, and every lower one whose newest version is not higher."""
+    targets = [stage]
+    for lower in STAGES[:STAGES.index(stage)]:
+        app = entry(source, bundle_id, lower)
+        newest = (app or {}).get("versions") or []
+        if not newest or version_key(version) >= version_key(newest[0].get("version")):
+            targets.append(lower)
+    return targets
 
 
-def _update_news(source, bundle_id, date):
-    """News item naming the latest, latest stable and latest beta version (D-042)."""
-    stable, beta = entries(source, bundle_id)
-    finals = {(v["version"], v["buildVersion"]) for v in (stable or {}).get("versions", [])}
-    every = (beta or stable or {}).get("versions", [])
-    if not every:
-        return
-    def name(v):
-        return display_name(v["version"], v["buildVersion"], (v["version"], v["buildVersion"]) in finals)
-    newest = every[0]
-    newest_stable = next((v for v in every if (v["version"], v["buildVersion"]) in finals), None)
-    newest_beta = next((v for v in every if (v["version"], v["buildVersion"]) not in finals), None)
-    caption = "Neueste: %s · Stabil: %s · Beta: %s" % (
-        name(newest), name(newest_stable) if newest_stable else "noch keine",
-        name(newest_beta) if newest_beta else "keine")
-    item = {
-        "title": "Aktuelle Versionen", "identifier": NEWS_ID, "caption": caption, "date": date,
-        "tintColor": (beta or stable).get("tintColor", "#2F64E0"), "appID": bundle_id, "notify": False,
-    }
-    news = [n for n in source.get("news", []) if n.get("identifier") != NEWS_ID]
-    source["news"] = [item] + news
-
-
-def add_version(source, meta, repo, notes, date, replace=False, channel="beta"):
-    """Adds the .ipa as newest version of its channel; returns (tag, asset). Mutates `source`.
-
-    A beta goes into the beta entry; a full version into the stable entry (created on the first one) and the
-    beta entry, so that the beta entry always offers the latest version overall (D-042)."""
-    if channel not in CHANNELS:
-        raise SourceError("Kanal muss beta, final oder nightly sein: %r" % channel)
+def add_version(source, meta, repo, tag, notes, date, replace=False):
+    """Adds the release `tag` (.ipa metadata `meta`) to its channels; returns their stages. Mutates `source`."""
+    version, stage, _ = parse_tag(tag)
+    if meta["version"] != version:
+        raise SourceError("Die .ipa hat Version %s, der Tag %s gehört zu %s." % (meta["version"], tag, version))
     links = urls(repo)
-    stable, beta = entries(source, meta["bundleIdentifier"])
-    if channel == "nightly":
-        return add_nightly(source, meta, links, notes, date, beta)
-    if beta is None:
-        raise SourceError("Bundle-ID %s der .ipa steht nicht (als Beta-Eintrag) in der Source." % meta["bundleIdentifier"])
-
-    tag, asset = release_names(meta)
-    entry = {
+    bundle_id = meta["bundleIdentifier"]
+    if not any(a.get("bundleIdentifier") == bundle_id for a in source.get("apps", [])):
+        raise SourceError("Bundle-ID %s der .ipa steht nicht in der Source." % bundle_id)
+    version_entry = {
         "version": meta["version"],
         "buildVersion": meta["buildVersion"],
         "date": date,
         "localizedDescription": notes,
-        "downloadURL": links["download"].format(tag=tag, asset=asset),
+        "downloadURL": links["download"].format(tag=tag, asset=asset_name(tag)),
         "size": meta["size"],
         # No "sha256": it is optional in the AltSource format, and StikStore rejected the matching hash
         # ("doesn't match the checksum its source published") although file and source agreed (D-035).
     }
     if meta.get("minOSVersion"):
-        entry["minOSVersion"] = meta["minOSVersion"]
-
-    targets = [beta]
-    if channel == "final":
-        if stable is None:
-            stable = stable_entry_from(beta)
-            apps = source["apps"]
-            apps.insert(apps.index(beta), stable)
-        targets.insert(0, stable)
-    for app in targets:
-        _insert(app, entry, replace)
+        version_entry["minOSVersion"] = meta["minOSVersion"]
+    stages = targets_for(source, bundle_id, version, stage)
+    for target in stages:
+        app = entry(source, bundle_id, target) or _new_entry(source, bundle_id, target)
+        _label_entry(app, target, meta.get("minOSVersion"))
+        _insert(app, version_entry, replace)
         app["appPermissions"] = {"entitlements": meta["entitlements"], "privacy": meta["privacy"]}
         app["iconURL"] = links["icon"]
-    update_news(source, meta["bundleIdentifier"], date)
-
+    update_news(source, bundle_id, date)
     source["sourceURL"] = links["source"]
     source["iconURL"] = links["icon"]
     source["website"] = links["website"]
-    return tag, asset
+    return stages
 
 
-def add_nightly(source, meta, links, notes, date, beta):
-    """The newest untested build as the only version of "StudyHelper Nightly" (D-045)."""
-    if beta is None:
-        raise SourceError("Bundle-ID %s der .ipa steht nicht (als Beta-Eintrag) in der Source." % meta["bundleIdentifier"])
-    app = nightly_entry(source, meta["bundleIdentifier"])
-    if app is None:
-        app = {k: v for k, v in beta.items() if k not in ("versions", "name", "subtitle")}
-        app["name"] = beta["name"].removesuffix(" Beta") + " Nightly"
-        app["subtitle"] = "Ungetesteter Stand zum Ausprobieren"
-        app["beta"] = True
-        app["channel"] = "nightly"
-        apps = source["apps"]
-        apps.insert(apps.index(beta) + 1, app)
-    entry = {
-        "version": meta["version"], "buildVersion": meta["buildVersion"], "date": date,
-        "localizedDescription": notes,
-        "downloadURL": links["download"].format(tag=NIGHTLY_TAG, asset=NIGHTLY_ASSET),
-        "size": meta["size"],
+def remove_tag(source, tag):
+    """Removes every version of release `tag` (a prepared release that is discarded); entries that become empty
+    and were created for the stage scheme disappear. Returns the number of removed versions."""
+    parse_tag(tag)
+    removed = 0
+    for app in list(source.get("apps", [])):
+        versions = app.get("versions", [])
+        keep = [v for v in versions if tag_of(v) != tag]
+        removed += len(versions) - len(keep)
+        if len(keep) == len(versions):
+            continue
+        app["versions"] = keep
+        if keep:
+            newest = keep[0]
+            app["version"] = newest["version"]
+            app["versionDate"] = newest["date"]
+            app["versionDescription"] = newest.get("localizedDescription", "")
+            app["downloadURL"] = newest["downloadURL"]
+            app["size"] = newest["size"]
+        elif sum(a.get("bundleIdentifier") == app.get("bundleIdentifier") for a in source["apps"]) > 1:
+            source["apps"].remove(app)
+    if removed:
+        bundles = {a.get("bundleIdentifier") for a in source.get("apps", [])}
+        news = [n for n in source.get("news", []) if n.get("identifier") == NEWS_ID]
+        for bundle_id in bundles:
+            update_news(source, bundle_id, news[0]["date"] if news else "")
+    return removed
+
+
+def new_tags(old, new):
+    """Release tags that versions in `new` download from but no version in `old` does (sorted)."""
+    def tags(source):
+        return {tag_of(v) for a in source.get("apps", []) for v in a.get("versions", []) if tag_of(v)}
+    return sorted(tags(new) - tags(old))
+
+
+def next_build(source):
+    """Next build number: one above every build in the source (all entries), at least 1."""
+    builds = [int(v["buildVersion"]) for a in source.get("apps", []) for v in a.get("versions", [])
+              if str(v.get("buildVersion", "")).isdigit()]
+    return max(builds, default=0) + 1
+
+
+def update_news(source, bundle_id, date):
+    """News item naming the newest version of every channel (D-053)."""
+    apps = [a for a in source.get("apps", []) if a.get("bundleIdentifier") == bundle_id]
+    if not any(a.get("versions") for a in apps):
+        return
+    parts = []
+    for stage in reversed(STAGES):
+        app = entry(source, bundle_id, stage)
+        newest = (app or {}).get("versions") or []
+        parts.append("%s: %s" % (STAGE_LABELS[stage], version_name(newest[0]) if newest else "noch keine"))
+    item = {
+        "title": "Aktuelle Versionen", "identifier": NEWS_ID, "caption": " · ".join(parts), "date": date,
+        "tintColor": apps[0].get("tintColor", "#2F64E0"), "appID": bundle_id, "notify": False,
     }
-    if meta.get("minOSVersion"):
-        entry["minOSVersion"] = meta["minOSVersion"]
-    app["versions"] = []
-    _insert(app, entry, True)
-    app["appPermissions"] = {"entitlements": meta["entitlements"], "privacy": meta["privacy"]}
-    app["iconURL"] = links["icon"]
-    update_news(source, meta["bundleIdentifier"], date)
-    source["sourceURL"] = links["source"]
-    source["iconURL"] = links["icon"]
-    source["website"] = links["website"]
-    return NIGHTLY_TAG, NIGHTLY_ASSET
+    news = [n for n in source.get("news", []) if n.get("identifier") != NEWS_ID]
+    source["news"] = [item] + news
 
 
 def check(source):
@@ -335,16 +392,22 @@ def check(source):
     if not isinstance(apps, list):
         return problems + ["Source: apps fehlt oder ist keine Liste."]
     ids = [a.get("bundleIdentifier") for a in apps]
-    # One bundle ID may appear twice: a stable and a beta entry (StikStore marks entries, D-042).
-    channels = [(a.get("bundleIdentifier"), bool(a.get("beta")), a.get("channel")) for a in apps]
+    # One bundle ID appears once per stage (StikStore marks entries, D-042, D-053).
+    channels = [(a.get("bundleIdentifier"), channel_of(a)) for a in apps]
     if len(channels) != len(set(channels)):
-        problems.append("Source: Bundle-IDs sind nicht eindeutig (je ID höchstens ein stabiler, ein Beta- "
-                        "und ein Nightly-Eintrag).")
+        problems.append("Source: Bundle-IDs sind nicht eindeutig (je ID höchstens ein Eintrag pro Stufe).")
     for app in apps:
         label = "App %s" % app.get("bundleIdentifier", "?")
         for key in ("name", "bundleIdentifier", "developerName", "localizedDescription", "iconURL"):
             if not app.get(key):
                 problems.append("%s: %s fehlt." % (label, key))
+        if channel_of(app) not in STAGES:
+            problems.append("%s: unbekannte Stufe %r." % (label, app.get("channel")))
+        if "beta" in app and not isinstance(app["beta"], bool):
+            problems.append("%s: beta muss true oder false sein." % label)
+        elif channel_of(app) in STAGES and bool(app.get("beta")) != (channel_of(app) != "release"):
+            problems.append("%s: „%s“ muss beta %s haben." % (
+                label, app.get("name"), "false" if channel_of(app) == "release" else "true"))
         perms = app.get("appPermissions")
         if not isinstance(perms, dict) or not isinstance(perms.get("entitlements"), list) \
                 or not isinstance(perms.get("privacy"), dict):
@@ -368,9 +431,6 @@ def check(source):
                 problems.append("%s: Version %s ohne gültige size." % (label, key[0]))
             if not str(v.get("downloadURL", "")).startswith("https://"):
                 problems.append("%s: downloadURL von %s muss https sein." % (label, key[0]))
-    for app in apps:
-        if "beta" in app and not isinstance(app["beta"], bool):
-            problems.append("App %s: beta muss true oder false sein." % app.get("bundleIdentifier", "?"))
     for ident in source.get("featuredApps", []):
         if ident not in ids:
             problems.append("featuredApps: %s ist keine App der Source." % ident)
@@ -388,17 +448,30 @@ def save(source, path):
         f.write("\n")
 
 
+def describe(tag):
+    """Shell assignments for scripts/release.sh: TITLE, ASSET, PRERELEASE (1 or 0), STAGE."""
+    _, stage, _ = parse_tag(tag)
+    return [("TITLE", "StudyHelper " + display_name(tag)), ("ASSET", asset_name(tag)),
+            ("PRERELEASE", "0" if stage == "release" else "1"), ("STAGE", stage)]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", metavar="SOURCE", help="nur prüfen, nichts ändern")
+    parser.add_argument("--next-build", metavar="SOURCE", help="nächste freie Build-Nummer ausgeben")
+    parser.add_argument("--describe", metavar="TAG", help="Titel, .ipa-Name und Pre-release-Markierung ausgeben")
+    parser.add_argument("--new-tags", nargs=2, metavar=("OLD", "NEW"),
+                        help="Release-Tags, die NEW gegenüber OLD neu referenziert, ausgeben")
+    parser.add_argument("--remove-tag", metavar="TAG", help="alle Versionen dieses Releases aus --source entfernen")
     parser.add_argument("--ipa")
     parser.add_argument("--source")
+    parser.add_argument("--tag", help="Release-Tag, z. B. v0.0.3-alpha.1")
     parser.add_argument("--output", help="Ziel (Standard: --source überschreiben)")
     parser.add_argument("--repo", help="öffentliches Repository Besitzer/Name")
-    parser.add_argument("--notes", default="", help="Was ist neu (Markdown)")
+    parser.add_argument("--notes", default="", help="Release-Notes (Markdown)")
+    parser.add_argument("--notes-file", help="Release-Notes aus Datei")
     parser.add_argument("--date", help="Datum ISO 8601 (Standard: jetzt, UTC)")
     parser.add_argument("--replace", action="store_true", help="gleiche Version/Build ersetzen")
-    parser.add_argument("--channel", choices=CHANNELS, default="beta", help="beta (Standard) oder final")
     args = parser.parse_args(argv)
 
     try:
@@ -409,26 +482,51 @@ def main(argv=None):
             if not problems:
                 print("Source in Ordnung: %s" % args.check, file=sys.stderr)
             return 1 if problems else 0
+        if args.next_build:
+            print(next_build(load(args.next_build)))
+            return 0
+        if args.new_tags:
+            for tag in new_tags(load(args.new_tags[0]), load(args.new_tags[1])):
+                print(tag)
+            return 0
+        if args.remove_tag:
+            if not args.source:
+                parser.error("--remove-tag braucht --source.")
+            source = load(args.source)
+            removed = remove_tag(source, args.remove_tag)
+            problems = check(source)
+            if problems:
+                raise SourceError("Source nach dem Entfernen ungültig: " + " ".join(problems))
+            save(source, args.output or args.source)
+            print("%d Version(en) von %s entfernt." % (removed, args.remove_tag), file=sys.stderr)
+            return 0
+        if args.describe:
+            for key, value in describe(args.describe):
+                print("%s=%s" % (key, shlex.quote(value)))
+            return 0
 
-        if not (args.ipa and args.source and args.repo):
-            parser.error("--ipa, --source und --repo sind nötig (oder --check).")
+        if not (args.ipa and args.source and args.repo and args.tag):
+            parser.error("--ipa, --source, --repo und --tag sind nötig (oder --check, --next-build, --describe).")
+        notes = args.notes
+        if args.notes_file:
+            with open(args.notes_file, encoding="utf-8") as f:
+                notes = f.read()
+        notes = notes.strip()
+        if not notes:
+            raise SourceError("Release-Notes fehlen (--notes oder --notes-file).")
         source = load(args.source)
         meta = read_ipa(args.ipa)
         date = args.date or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        notes = args.notes.strip() or "Version %s (%s)" % (meta["version"], meta["buildVersion"])
-        tag, asset = add_version(source, meta, args.repo, notes, date, args.replace, args.channel)
+        stages = add_version(source, meta, args.repo, args.tag, notes, date, args.replace)
         problems = check(source)
         if problems:
             raise SourceError("Source nach dem Update ungültig: " + " ".join(problems))
         save(source, args.output or args.source)
-        print("Version %s (%s), %d Bytes, Entitlements: %s, Datenschutz: %s" % (
-            meta["version"], meta["buildVersion"], meta["size"],
+        print("%s: Version %s (Build %s), %d Bytes, in %s. Entitlements: %s, Datenschutz: %s" % (
+            args.tag, meta["version"], meta["buildVersion"], meta["size"],
+            ", ".join(ENTRY_NAMES[s] for s in stages),
             ", ".join(meta["entitlements"]) or "keine", ", ".join(meta["privacy"]) or "keine"), file=sys.stderr)
-        for key, value in (("TAG", tag), ("ASSET", asset), ("VERSION", meta["version"]),
-                           ("BUILD", meta["buildVersion"]),
-                           ("TITLE", "StudyHelper " + display_name(meta["version"], meta["buildVersion"],
-                                                                    args.channel == "final",
-                                                                    args.channel == "nightly"))):
+        for key, value in describe(args.tag):
             print("%s=%s" % (key, shlex.quote(value)))
         return 0
     except (SourceError, OSError, ValueError, KeyError, zipfile.BadZipFile, struct.error) as error:

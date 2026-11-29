@@ -2,21 +2,26 @@
 # Builds the .ipa – always unsigned (D-030): a signed .ipa would carry the Apple ID (e-mail) of the developer
 # certificate. SideStore, AltStore, StikStore or Sideloadly sign it with the installing user's Apple ID; to run the
 # app on your own device without them, build and run it from Xcode.
-#   scripts/build-ipa.sh            → build/ipa/StudyHelper.ipa (unsigned)
-#   scripts/build-ipa.sh --final    → marks the build as full version (no "(Beta)" in the app, D-032)
-#   scripts/build-ipa.sh --nightly  → marks the build as untested nightly ("(Nightly)" in the app, D-045)
-#   --unsigned                      accepted for older calls; the .ipa is unsigned anyway
+#   scripts/build-ipa.sh                                → build/ipa/StudyHelper.ipa, shown as development build
+#   scripts/build-ipa.sh --channel=alpha.2 --build=17   → stage and build number of a release (scripts/release.sh,
+#                                                         D-053): the app shows "0.0.3-alpha.2 (Build 17)";
+#                                                         --channel=final for the final release
 source "$(dirname "$0")/common.sh"
 
-CHANNEL=Beta
+CHANNEL=dev
+BUILD=""
 for arg in "$@"; do
     case "$arg" in
-        --unsigned) ;;
-        --final) CHANNEL=Final ;;
-        --nightly) CHANNEL=Nightly ;;
-        *) fail "Unbekannte Option: $arg" ;;
+        --channel=*) CHANNEL="${arg#--channel=}" ;;
+        --build=*) BUILD="${arg#--build=}" ;;
+        --unsigned) ;;   # accepted for older calls; the .ipa is unsigned anyway (D-030)
+        *) fail "Unbekannte Option: $arg (erlaubt: --channel=STUFE.N|final, --build=N)" ;;
     esac
 done
+[[ "$CHANNEL" =~ ^(dev|final|(nightly|alpha|beta|rc)\.[1-9][0-9]*)$ ]] || fail "Ungültiger Kanal: $CHANNEL"
+[[ -z "$BUILD" || "$BUILD" =~ ^[1-9][0-9]*$ ]] || fail "Ungültige Build-Nummer: $BUILD"
+EXTRA=()
+[[ -n "$BUILD" ]] && EXTRA+=(CURRENT_PROJECT_VERSION="$BUILD")
 
 generate_project
 ARCHIVE="$ROOT/build/StudyHelper.xcarchive"
@@ -24,10 +29,11 @@ OUT="$ROOT/build/ipa"
 rm -rf "$ARCHIVE" "$OUT"
 mkdir -p "$OUT"
 
-step "Archiv bauen (Release, unsigniert, $CHANNEL)"
+step "Archiv bauen (Release, unsigniert, Kanal $CHANNEL${BUILD:+, Build $BUILD})"
 xcodebuild archive -project "$PROJECT" -scheme "$SCHEME" -configuration Release \
     -destination "generic/platform=iOS" -archivePath "$ARCHIVE" \
-    CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" STUDYHELPER_CHANNEL="$CHANNEL" -quiet
+    CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" STUDYHELPER_CHANNEL="$CHANNEL" \
+    ${EXTRA[@]+"${EXTRA[@]}"} -quiet
 
 step ".ipa packen (unsigniert)"
 APP="$ARCHIVE/Products/Applications/StudyHelper.app"

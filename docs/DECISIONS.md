@@ -165,7 +165,7 @@ Format: Datum · Status (angenommen / offen) · Kontext · Entscheidung · Konse
 ## D-021 GitHub-Repository und lokaler Xcode-Checkout
 
 - **Datum:** 2026-11-24
-- **Status:** angenommen (Wunsch des Entwicklers)
+- **Status:** angenommen; Phasen-Tags `phase-N` über `scripts/release.sh` ersetzt durch D-053 (Wunsch des Entwicklers)
 - **Kontext:** Bisher blieben alle Commits lokal im Worktree; Xcode öffnete einen veralteten Haupt-Checkout.
 - **Entscheidung:** Privates Repository `MacherG7/StudyHelper`, Branch `main`. Nach jedem Commit pusht `scripts/publish.sh` (mit Secret-Check) und zieht den Haupt-Checkout per Fast-Forward nach; ein `post-merge`/`post-checkout`-Hook erzeugt dort das Xcode-Projekt neu. Jede fertige Phase bekommt mit `scripts/release.sh` einen Tag `phase-N` (rückwirkend: `phase-0`, `phase-1`). Das Repository `StudyHelper-Test` wird nicht verwendet.
 - **Konsequenzen:** Ohne `gh` gibt es nur Tags, keine Release-Seiten; mit installiertem und angemeldetem `gh` legt `release.sh` sie mit an. Lokale Änderungen im Haupt-Checkout (z. B. von Xcode ergänzte Texte im String-Katalog) können das Nachziehen blockieren; das Skript meldet das.
@@ -196,7 +196,7 @@ Format: Datum · Status (angenommen / offen) · Kontext · Entscheidung · Konse
 ## D-024 Verteilung über eine Source für SideStore, AltStore und StikStore
 
 - **Datum:** 2026-11-24
-- **Status:** angenommen (Wunsch des Entwicklers)
+- **Status:** angenommen; Veröffentlichung neuer Versionen geändert durch D-053 (Wunsch des Entwicklers)
 - **Kontext:** Bisher nur Installation aus Xcode; Profile des kostenlosen Accounts laufen nach 7 Tagen ab (D-013). SideStore, AltStore (Classic) und StikStore lesen dasselbe JSON-Format („AltSource“, faq.altstore.io „Make a Source“) und signieren Apps mit der Apple-ID des Geräts neu. Source und `.ipa` müssen ohne Anmeldung abrufbar sein; `MacherG7/StudyHelper` ist privat.
 - **Entscheidung:**
   1. Eine Source für alle drei: `distribution/source.json` (Hauptkopie im Repo). Format v2 (`versions`, neueste zuerst; `appPermissions` mit `entitlements` und `privacy`), dazu die älteren Felder (`identifier`, `sourceURL`; am App-Eintrag `version`, `versionDate`, `versionDescription`, `downloadURL`, `size`), die die offizielle SideStore-Source ebenfalls führt.
@@ -229,7 +229,7 @@ Format: Datum · Status (angenommen / offen) · Kontext · Entscheidung · Konse
 ## D-027 App-Version A.B.C.D, letzte Stelle pro Commit
 
 - **Datum:** 2026-11-24
-- **Status:** angenommen (Wunsch des Entwicklers)
+- **Status:** ersetzt durch D-053 (Wunsch des Entwicklers)
 - **Kontext:** Die Einstellungen sollen die App-Version zeigen. Start bei 0.0.1.0; die letzte Stelle steigt mit jedem Commit. Größere Sprünge (Release, Test-Beta) nur nach Rückfrage. Bisher stand in `Info.plist` fest „1.0“ (Build 1), `MARKETING_VERSION` aus `project.yml` wurde nicht benutzt.
 - **Entscheidung:** Die Version hat vier Stellen: A.B.C ist `MARKETING_VERSION` (`CFBundleShortVersionString`, iOS erlaubt dort höchstens drei Zahlen), D ist `CURRENT_PROJECT_VERSION` (Build, `CFBundleVersion`). `Info.plist` übernimmt beide aus `project.yml`. Vor jedem Commit erhöht `scripts/bump-version.sh` den Build (0.0.1.0 → 0.0.1.1) und nimmt `project.yml` in den Commit auf. Eine größere Version setzt `scripts/bump-version.sh --set A.B.C` (Build wieder 0) – nur nach Rückfrage beim Entwickler. `scripts/publish.sh` warnt, wenn ein Push die Version nicht erhöht. Die Einstellungen zeigen unter „Über StudyHelper“ die Version „A.B.C.D“.
 - **Konsequenzen:** Jede Version/Build-Kombination ist eindeutig, wie es AltStore für die Source verlangt (D-024). Das Beta-Release v0.1.0-beta.1 trug intern „1.0 (1)“; die neue Zählung beginnt bewusst niedriger bei 0.0.1.0. Die Source enthält noch keine Version, es gibt also keinen Konflikt.
@@ -237,7 +237,7 @@ Format: Datum · Status (angenommen / offen) · Kontext · Entscheidung · Konse
 ## D-028 Jeder Commit wird als Beta auf GitHub veröffentlicht
 
 - **Datum:** 2026-11-24
-- **Status:** angenommen (Wunsch des Entwicklers)
+- **Status:** ersetzt durch D-053 (Wunsch des Entwicklers)
 - **Kontext:** Version 0.0.1.0 erschien nicht unter den Releases: `scripts/publish.sh` hat nur gepusht, eine `.ipa` als Release gab es bisher nur von Hand (v0.1.0-beta.1). Gewünscht ist, dass nach jedem Commit die auf dem Mac gebaute `.ipa` automatisch als Beta unter der vereinbarten Versionsnummer erscheint.
 - **Entscheidung:** `scripts/publish.sh` ruft am Ende `scripts/beta-release.sh` auf (seit D-033 nur bei Änderungen an der .ipa). Es baut die `.ipa` (seit D-030 unsigniert, `scripts/build-ipa.sh --unsigned`) und legt das Pre-Release `v<A.B.C.D>` (Version aus `project.yml`, D-027) mit `StudyHelper-<A.B.C.D>.ipa` auf dem Commit an. Die Notizen enthalten die Commit-Nachricht und Installationshinweise. Gibt es das Release zu einer Version schon (Version nicht erhöht), wird übersprungen. Uncommittete App-Änderungen brechen ab, damit die `.ipa` immer dem Commit entspricht. Phasen-Tags (`scripts/release.sh`) bleiben zusätzlich.
 - **Konsequenzen:** Jeder Commit dauert durch den Release-Build einige Minuten länger und braucht den angemeldeten Xcode-Account und `gh`. Schlägt der Build fehl, ist der Push schon erfolgt; das Release lässt sich mit `scripts/beta-release.sh` nachholen. 0.0.1.0 wurde nachträglich veröffentlicht. Die Source für SideStore/AltStore/StikStore (D-024) bleibt ein eigener, bewusster Schritt.
@@ -253,7 +253,7 @@ Format: Datum · Status (angenommen / offen) · Kontext · Entscheidung · Konse
 ## D-030 Keine E-Mail-Adressen, nur unsignierte .ipa auf GitHub
 
 - **Datum:** 2026-11-24
-- **Status:** angenommen (Wunsch des Entwicklers)
+- **Status:** angenommen; Skriptaufrufe geändert durch D-053 (`build-ipa.sh --channel/--build`) (Wunsch des Entwicklers)
 - **Kontext:** Die E-Mail des Entwicklers stand in Dateien, einer Commit-Nachricht, als Autor alter Commits und Tags und – über das Entwicklerzertifikat – in jeder signierten .ipa der Beta-Releases.
 - **Entscheidung:** Alle Releases wurden gelöscht, die Git-Historie umgeschrieben (Autor/Committer auf die GitHub-noreply-Adresse, die E-Mail in alten Dateiständen und Nachrichten durch „<Apple-ID>“ ersetzt, Tags neu gesetzt) und per Force-Push ersetzt; der offene PR #2 wurde mit umgeschrieben. Beta-Releases (D-028) enthalten ab jetzt eine unsignierte .ipa (`scripts/build-ipa.sh --unsigned`); installiert wird sie mit SideStore, AltStore, StikStore oder Sideloadly, die mit der eigenen Apple-ID signieren. Es gibt überhaupt keine signierte .ipa mehr, auch nicht lokal: `scripts/build-ipa.sh` baut nur noch unsigniert (`--unsigned` wird nur noch angenommen). Keine E-Mail-Adressen mehr in Dateien, Commits, Tags oder Release-Texten.
 - **Konsequenzen:** Alle Commit-Hashes haben sich geändert; Hashes in älteren Texten (z. B. „Commit ec2c94b“) gelten nicht mehr. GitHub hält die alten Commits des gemergten PR #1 (`refs/pull/1/head`) weiter vor – endgültig entfernen kann sie nur der GitHub-Support. Direkt über die Xcode-Geräteliste lässt sich die Release-.ipa nicht mehr installieren; dafür aus Xcode bauen.
@@ -261,7 +261,7 @@ Format: Datum · Status (angenommen / offen) · Kontext · Entscheidung · Konse
 ## D-032 Beta und Vollversion: Markierung statt eigener Nummer
 
 - **Datum:** 2026-11-24
-- **Status:** angenommen (Entscheidung des Entwicklers)
+- **Status:** ersetzt durch D-053 (Entscheidung des Entwicklers)
 - **Kontext:** Bisher war jeder Commit eine Beta (D-027, D-028). Es braucht ein Schema für Vollversionen, das AltStore/SideStore richtig sortieren (Version und Build müssen steigen).
 - **Entscheidung:**
   - **Betas:** Version A.B.C plus Build pro Commit wie bisher (z. B. 1.0.0.1 … 1.0.0.7), GitHub-Pre-Release `v1.0.0.N`, Titel „StudyHelper 1.0 Beta N“ (N = Build). Die App zeigt „1.0.0.3 (Beta)“.
@@ -274,7 +274,7 @@ Format: Datum · Status (angenommen / offen) · Kontext · Entscheidung · Konse
 ## D-033 Release nur bei Änderungen an der .ipa
 
 - **Datum:** 2026-11-24
-- **Status:** angenommen (Wunsch des Entwicklers)
+- **Status:** ersetzt durch D-053 (Wunsch des Entwicklers)
 - **Kontext:** Bisher wurde jeder Commit als Beta veröffentlicht (D-028), auch wenn sich nur Doku, Tests oder Skripte geändert hatten – die .ipa war dann bis auf den eingetragenen Commit dieselbe.
 - **Entscheidung:** `scripts/beta-release.sh` (aus `scripts/publish.sh`) veröffentlicht eine Beta nur, wenn sich seit dem letzten Release (neuester Tag `vA.B.C.D` vor dem Commit) etwas geändert hat, das in die .ipa gehört: `StudyHelper/`, die verlinkten Bibliotheken `Packages/StudyHelperCore/Sources/StudyCore`, `StudyImport`, `StudyData`, `StudyAI` (seit Phase 2) und `Package.swift`, `project.yml` ohne die Versionszeilen sowie `scripts/build-ipa.sh` und `scripts/embed-commit.sh`. Sonst meldet es „kein neues Release“. `--force` erzwingt eine Beta; eine Vollversion (`--final`, D-032) wird immer gebaut.
 - **Konsequenzen:** Die Version steigt weiter mit jedem Commit (D-027); zwischen zwei Releases können deshalb Build-Nummern fehlen (z. B. 0.0.1.7 → 0.0.1.9). AltStore/SideStore stört das nicht, sie vergleichen nur auf größer.
@@ -282,7 +282,7 @@ Format: Datum · Status (angenommen / offen) · Kontext · Entscheidung · Konse
 ## D-034 Öffentliches Repository mit der Source darin
 
 - **Datum:** 2026-11-24
-- **Status:** angenommen (Wunsch des Entwicklers)
+- **Status:** angenommen; Eintragen in die Source geändert durch D-053 (`scripts/release.sh`, Push nur nach OK) (Wunsch des Entwicklers)
 - **Kontext:** Die Source-Datei soll im StudyHelper-Repository liegen. Das Repository war privat; ohne Anmeldung (so rufen StikStore, SideStore und AltStore ab) lieferte GitHub für Source und .ipa nur 404. Zudem zeigten die geschlossenen PRs #1 und #2 des alten Repositorys noch Commits mit der E-Mail des Entwicklers (D-030), die nur der GitHub-Support entfernen kann.
 - **Entscheidung:** Das alte Repository wurde in `StudyHelper-alt` umbenannt; ein neues, **öffentliches** `MacherG7/StudyHelper` enthält die bereinigte Historie (Branch `main`, Tags, Branch von PR #3), die Releases v0.0.1.3–v0.0.1.7 wurden mit ihren unsignierten .ipa neu angelegt; danach wird das alte Repository gelöscht. Die Source ist `distribution/source.json` (URL `https://raw.githubusercontent.com/MacherG7/StudyHelper/main/distribution/source.json`), die Downloads zeigen auf die Releases `v<A.B.C.D>`. Nach jedem Release trägt `scripts/beta-release.sh` die Version ein und committet/pusht das als „Source: …“ (einziger Commit ohne Versionserhöhung); `--source-only --tag=…` trägt ein vorhandenes Release nach. `scripts/publish-source.sh` und das separate Repository `MacherG7/StudyHelper-Source` werden nicht mehr gebraucht.
 - **Konsequenzen:** Quellcode, Historie und Doku sind öffentlich; Prüfung vor dem Umzug: keine Schlüssel, keine echten Notizen, nur noreply-Adressen. PR #3 (D-031, Workflow für das separate Source-Repository) ist damit überholt. Wer die Source-URL kennt, kann die App installieren.
@@ -340,7 +340,7 @@ Format: Datum · Status (angenommen / offen) · Kontext · Entscheidung · Konse
 ## D-039 Neue Version nur bei Änderungen an der App
 
 - **Datum:** 2026-11-25
-- **Status:** angenommen (Wunsch des Entwicklers, ändert D-027)
+- **Status:** ersetzt durch D-053 (Wunsch des Entwicklers, ändert D-027)
 - **Kontext:** Reine Plan-/Doku-Commits (z. B. 0.0.2.1–0.0.2.3) erhöhten die Version, obwohl sich die App nicht änderte und kein Release entstand.
 - **Entscheidung:** `scripts/bump-version.sh` erhöht D nur, wenn Index oder Arbeitskopie etwas ändern, das in die .ipa gehört (`IPA_PATHS` in `scripts/common.sh`, dieselbe Liste wie für Releases, D-033; `project.yml` ohne die Versionszeilen). Sonst meldet es „Version bleibt“. `--force` erhöht trotzdem. `publish.sh` warnt nur noch, wenn die App sich geändert hat und die Version nicht.
 - **Konsequenzen:** Doku-, Test- und Skript-Commits tragen die Version des letzten App-Commits. Die bereits vergebenen 0.0.2.1–0.0.2.3 bleiben in der Historie; der nächste App-Commit wird 0.0.2.4.
@@ -365,7 +365,7 @@ Format: Datum · Status (angenommen / offen) · Kontext · Entscheidung · Konse
 ## D-042 Source mit Kanälen: neueste, neueste stabile und Beta
 
 - **Datum:** 2026-11-26
-- **Status:** angenommen (Auswahl des Entwicklers)
+- **Status:** ersetzt durch D-053 (Kanäle neu: einer pro Stufe) (Auswahl des Entwicklers)
 - **Kontext:** In der Source sollen „latest“, „latest-stable“ und „beta“ unterscheidbar und in StikStore sichtbar sein, wie bei Utsuro. StikStore (eigene Source `StikStore/site-2/apps.json`) und Utsuro (`Leviidev/Husk/altsource.json`) markieren einen ganzen App-Eintrag mit `"beta": true`; einzelne Versionen kennen keinen Kanal. StikStore gibt seinem Beta-Eintrag eine eigene App-ID.
 - **Entscheidung:** Zwei Einträge mit **derselben** App-ID `MiloG.StudyHelper1`, damit es eine App mit denselben Daten bleibt: „StudyHelper Beta“ (`beta: true`) mit jeder Version (oberste = neueste insgesamt) und „StudyHelper“ (`beta: false`) nur mit Vollversionen (oberste = neueste stabile), angelegt automatisch mit der ersten Vollversion (`publish.sh --final`; bis dahin gibt es ihn nicht). Eine Vollversion steht in beiden Einträgen. Die News „Aktuelle Versionen“ (`studyhelper-versionen`) nennt bei jedem Release neueste, neueste stabile und neueste Beta; eigene News bleiben. `update-source.py --channel beta|final`, `beta-release.sh` setzt den Kanal (bei `--source-only` aus dem GitHub-Release). Die Prüfung erlaubt je App-ID höchstens einen stabilen und einen Beta-Eintrag.
 - **Konsequenzen:** Ob SideStore, AltStore und StikStore zwei Einträge mit gleicher App-ID sauber anzeigen und installieren, ist erst mit der ersten Vollversion prüfbar (MT-S.9); falls nicht, bekommt die Beta eine eigene App-ID (dann eigene Daten). Phasen-Releases sind Pre-releases ohne .ipa und erscheinen nicht in der Source.
@@ -392,7 +392,7 @@ Format: Datum · Status (angenommen / offen) · Kontext · Entscheidung · Konse
 ## D-045 Nightly vor den Tests
 
 - **Datum:** 2026-11-26
-- **Status:** angenommen (Wunsch des Entwicklers)
+- **Status:** ersetzt durch D-053 (Wunsch des Entwicklers)
 - **Kontext:** Der Entwickler möchte neue Stände sofort selbst auf dem Gerät testen, ohne auf die automatischen Tests (vor allem die UI-Tests, rund 10 Minuten) zu warten.
 - **Entscheidung:** Bei Änderungen an der App: `bump-version.sh`, dann `scripts/nightly-release.sh` – baut die unsignierte .ipa mit Kanal „Nightly“ (App zeigt „A.B.C.D (Nightly)“, Commit mit „*“ bei nicht committeten Änderungen), ersetzt das rollende GitHub-Pre-release `nightly` (nur die neueste Nightly bleibt; Asset `StudyHelper-nightly.ipa`) und trägt sie als einzige Version im Source-Eintrag „StudyHelper Nightly“ (`beta: true`, `channel: nightly`, gleiche App-ID) ein. Der Source-Commit entsteht in einem temporären Worktree auf `origin/main`, damit nie lokale, ungetestete Arbeit gepusht wird; `publish.sh` setzt danach automatisch auf solche reinen Source-Commits auf. Danach Tests, Commit und `publish.sh` (getestete Beta in „StudyHelper Beta“). Die News „Aktuelle Versionen“ nennt auch die Nightly.
 - **Konsequenzen:** Nightlys sind ungetestet und können Fehler enthalten. Ändert sich nach der Nightly noch etwas an der App, bekommt die Beta eine neue Build-Nummer. Drei Einträge mit derselben App-ID: Verhalten der Store-Apps auf dem Gerät prüfen (MT-S.10).
@@ -465,6 +465,22 @@ Format: Datum · Status (angenommen / offen) · Kontext · Entscheidung · Konse
 
 ## D-052 Release-Notizen wie bei SideStore
 - **Datum:** 2026-11-29
-- **Status:** angenommen (Wunsch des Entwicklers)
+- **Status:** ersetzt durch D-053 (Wunsch des Entwicklers)
 - **Entscheidung:** Beta-, Nightly- und Vollversions-Releases tragen Notizen im Aufbau der SideStore-Releases: Hinweis (bei Beta und Nightly „experimentell“), „Build-Info“ (Zeit UTC, Datum, Commit, Version), „Änderungen“ (Betreffzeilen der Commits seit dem letzten Versions-Tag, ohne automatische „Source:“-Commits) und „Vollständiger Verlauf“ (Compare-Link), danach „Installieren“. Die Bausteine stehen in `scripts/common.sh` (`release_build_info`, `release_changes`, `release_full_changelog`) und werden von `beta-release.sh` und `nightly-release.sh` benutzt. Titel und .ipa-Namen bleiben (die Source verweist darauf).
 - **Konsequenzen:** Die Notizen älterer Releases bleiben im alten Aufbau, bis sie bei Bedarf nachgezogen werden.
+
+## D-053 Release-Stufen Nightly, Alpha, Beta, RC, Release
+
+- **Datum:** 2026-11-29
+- **Status:** angenommen (Vorgabe und Auswahl des Entwicklers; ersetzt D-027, D-028, D-032, D-033, D-039, D-045, D-052, die Kanäle aus D-042 und die Phasen-Tags aus D-021)
+- **Kontext:** Bisher war jeder Commit mit App-Änderung eine Beta mit Version A.B.C.D, eine Vollversion nur eine Markierung. Der Entwickler will stattdessen Stufen mit klaren Voraussetzungen, Veröffentlichung nur nach seinem OK und Release-Notes für Nutzer.
+- **Entscheidung:**
+  - Version `MAJOR.MINOR.PATCH` = `MARKETING_VERSION`; Stufe und laufende Nummer (pro Version ab 1) nur im Tag: `v0.0.3-nightly.1`, `-alpha.N`, `-beta.N`, `-rc.N`, finales Release `v0.0.3`. Start mit 0.0.3 (neben den alten Tags `v0.0.x.y`, die bleiben).
+  - Voraussetzungen: Nightly – Commit ändert App-Code, Projekt baut; Alpha – Tests der neuen/geänderten Funktionen grün; Beta – nach Alphas, alle Tests grün, keine offenen schweren Bugs; RC – seit der Beta nur Bugfixes, alle Tests grün; Release – nur nach ausdrücklichem OK, aus unverändertem RC. Fehlgeschlagener Test: kein Tag, Meldung an den Entwickler.
+  - Jede Stufe (auch Nightly, Nachfrage beim Entwickler) bekommt ein GitHub Release mit der unsignierten `.ipa` (`StudyHelper-<Version>[-<stufe>.<n>].ipa`), alle außer dem finalen als Pre-release, und einen Eintrag in `distribution/source.json`. Keine `CHANGELOG.md`.
+  - Source: ein App-Eintrag pro Stufe („StudyHelper“ ohne Beta-Markierung, „StudyHelper RC“, „StudyHelper Beta“, „StudyHelper Alpha“, „StudyHelper Nightly“, gleiche App-ID). Ein Release steht in seinem Eintrag und in jedem niedrigeren, dessen neueste Version (MAJOR.MINOR.PATCH) nicht höher ist (gleiche Version zählt als nicht höher). Einträge entstehen mit ihrer ersten Version. Die News nennt die neueste Version jeder Stufe.
+  - Build-Nummer (`CFBundleVersion`): fortlaufend über alle Einträge der Source, beim Bau des Releases vergeben (`update-source.py --next-build`); `project.yml` bleibt bei Build 0, es gibt keine Versions-Commits. Das finale Release wird aus dem RC-Commit gebaut, mit neuer Build-Nummer.
+  - Die App zeigt die Version wie den Tag: „0.0.3-alpha.2 (Build 17)“, „0.0.3 (Build 18)“, Builds aus Xcode „0.0.3 (Entwicklung)“ (`StudyHelperChannel` `dev`, `alpha.2`, `final`).
+  - Release-Notes: für Nutzer, kurz, Deutsch, Abschnitte „Neu“, „Geändert“, „Behoben“; derselbe Text im GitHub Release und in der Source.
+  - Ablauf: `scripts/release.sh <stufe> --notes=DATEI` bereitet alles lokal vor (Prüfungen, Tests – ab Alpha mit UI-Tests –, `.ipa`, Source-Commit, Tag) und zeigt die Notes; `scripts/release.sh push <tag>` pusht erst Tags und GitHub Releases mit `.ipa`, zuletzt die Commits mit der Source – nur nach OK des Entwicklers. `push` bricht ab, wenn die Source noch andere, nicht freigegebene Releases enthält; `scripts/release.sh discard <tag>` verwirft ein vorbereitetes Release. Das finale Release braucht zusätzlich `--confirmed` (nicht für `--dry-run`). `scripts/publish.sh` pusht nur Commits und lehnt Source-Änderungen ohne `--with-source` ab. `beta-release.sh` und `nightly-release.sh` entfallen, `bump-version.sh` kennt nur noch `--show` und `--set`.
+- **Konsequenzen:** Vor dem ersten Release nach neuem Schema sind die alten Einträge „StudyHelper Beta“ (Betas 0.0.1–0.0.3) und „StudyHelper Nightly“ (rollende Nightly) noch da; neue Versionen kommen oben dazu, das rollende Release `nightly` bleibt für die alte Version bestehen. Geräteprüfungen MT-S.8–MT-S.10 angepasst.
