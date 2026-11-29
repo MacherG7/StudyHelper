@@ -28,14 +28,7 @@ SKIP_VISION_TESTS=1 scripts/test.sh   # ohne Tests mit echter Vision-Texterkennu
 scripts/make-fixtures.sh    # synthetische Goodnotes-Test-PDFs neu erzeugen
 scripts/check-secrets.sh    # nach API-Keys in Dateien suchen
 scripts/bench-recognition.sh v2 --baseline v1   # Erkennung auf LocalSamples/ messen und vergleichen (D-022)
-scripts/bump-version.sh     # vor jedem Commit: letzte Stelle +1, nur wenn sich die App ändert (D-039; --set A.B.C nur nach Rückfrage, D-027)
-scripts/nightly-release.sh  # vor den Tests: ungetesteten Stand als Nightly veröffentlichen (Pre-release „nightly“, D-045)
-scripts/publish.sh          # nach jedem Commit: Secret-Check, Push, Xcode-Checkout nachziehen, Beta-Release mit .ipa – nur wenn sich die App geändert hat (D-028, D-033)
-scripts/beta-release.sh     # Beta v<Version> mit .ipa für den aktuellen Commit (läuft in publish.sh; zum Nachholen; --force)
-scripts/publish.sh --final  # Vollversion statt Beta (nur nach Zusage des Entwicklers, D-032; vorher --dry-run)
-scripts/release.sh phase-N "Phase N: …"   # bei Phasenabschluss: publish + Release-Tag
 scripts/build-ipa.sh        # unsignierte .ipa nach build/ipa/ (eine signierte gibt es nicht, D-030)
-scripts/beta-release.sh --source-only --tag=vA.B.C.D   # Release in distribution/source.json nachtragen (D-034)
 ```
 
 Simulator: `SIM_DEVICE` (Standard „iPhone 17“), iPad: `IPAD_DEVICE`.
@@ -83,24 +76,54 @@ docs/                           Spezifikation, Plan, Phasen, Entscheidungen, man
   alles gemeinsam (`scripts/test.sh --ui`) und committet. Danach keine übrigen Prozesse oder gebooteten Simulatoren
   (`docs/PLAN.md`, Abschnitt 7).
 - Neue Entscheidungen in `docs/DECISIONS.md`, neue Geräte-Prüfpunkte in `docs/MANUAL_TESTS.md`.
-- App-Version A.B.C.D (`project.yml`, Anzeige in den Einstellungen): vor **jedem** Commit
-  `scripts/bump-version.sh`. Es erhöht D nur, wenn der Commit die App ändert (Dateien der .ipa); reine Doku-,
-  Test- oder Skript-Commits bekommen keine neue Versionsnummer (D-039). Wäre ein Commit ein größeres Release oder eine Test-Beta, dem Entwickler
-  vorschlagen, ihn als größere Version (`--set A.B.C`) zu veröffentlichen, und erst nach Zustimmung setzen.
-- Beta oder Vollversion (D-032): Jedes automatische Release ist eine Beta („StudyHelper 1.0 Beta N“, App zeigt „(Beta)“).
-  Eine Vollversion ist dieselbe Version mit dem nächsten Build (nie Build 0), veröffentlicht mit
-  `scripts/publish.sh --final` als normales Release „StudyHelper 1.0“ plus Tag `v1.0.0` – nur wenn der
-  Entwickler es sagt. Danach `--set 1.0.1` (Fehlerkorrekturen) bzw. `--set 1.1.0` (neue Funktionen), nach Rückfrage.
-- Reihenfolge bei Änderungen an der App (D-045): `scripts/bump-version.sh` → `scripts/nightly-release.sh` (der Entwickler
-  kann sofort testen) → `scripts/test.sh --ui` → Commit → `scripts/publish.sh` (getestete Beta). Ändert sich nach der
-  Nightly noch etwas an der App, vor dem Commit erneut `bump-version.sh`.
-- Ein Commit pro abgeschlossener Phase (bei großen Phasen pro Teilschritt). Nach **jedem** Commit
-  `scripts/publish.sh` (GitHub `MacherG7/StudyHelper`, öffentlich; Branch `main`; danach automatisch Beta-Release
-  `v<Version>` mit der auf dem Mac gebauten, unsignierten .ipa, sofern sich die App geändert hat), nach jeder
-  fertigen Phase
-  `scripts/release.sh`. Das Repository `StudyHelper-Test` nie anfassen. Der Haupt-Checkout
+- Ein Commit pro abgeschlossener Phase (bei großen Phasen pro Teilschritt). GitHub `MacherG7/StudyHelper`, öffentlich;
+  Branch `main`. Das Repository `StudyHelper-Test` nie anfassen. Der Haupt-Checkout
   (für Xcode; erster Eintrag von `git worktree list`) wird per Fast-Forward nachgezogen; der Hook
   `scripts/git-hooks/post-merge` erzeugt dort das Xcode-Projekt neu (`git config core.hooksPath scripts/git-hooks`).
+
+## Release-Prozess
+
+Dieser Abschnitt ersetzt den früheren Ablauf (A.B.C.D-Versionen, automatische Beta-Releases nach jedem Commit,
+`publish.sh --final`, D-027/D-028/D-032/D-033/D-039/D-045). Es gibt keine `CHANGELOG.md`.
+
+**Version und Tag.** Semantic Versioning `MAJOR.MINOR.PATCH` = `MARKETING_VERSION` in `project.yml`. Die Stufe steht
+nur im Git-Tag als Suffix mit fortlaufender Nummer: `v<Version>-<stufe>.<n>`, nur das finale Release heißt `v<Version>`.
+Die Nummer zählt pro Version und Stufe hoch und beginnt bei einer neuen Version wieder bei 1. Tags sind annotiert
+(`git tag -a`).
+
+| Stufe | Wann | Voraussetzung | Tag |
+|---|---|---|---|
+| Nightly | nach jedem Commit, der App-Code ändert | Projekt baut (`scripts/build.sh`); keine Testläufe nötig | `v1.2.0-nightly.7` |
+| Alpha | nachdem neue Funktionen hinzugefügt oder bestehende geändert wurden | Tests für diese Funktionen geschrieben/angepasst und grün | `v1.2.0-alpha.3` |
+| Beta | nach mehreren Alphas, sobald eine Alpha ohne bekannte schwere Fehler läuft | alle Tests grün (`scripts/test.sh --ui`), keine offenen schweren Bugs | `v1.2.0-beta.1` |
+| Release Candidate | wenn die Beta keine bekannten kritischen Bugs mehr hat | seit der Beta nur Bugfixes, keine neuen Funktionen; alle Tests grün | `v1.2.0-rc.1` |
+| Release | nur nach ausdrücklichem OK des Entwicklers | aus einem unveränderten RC; alle Tests grün | `v1.2.0` |
+
+**Regeln für mich:**
+- Commits, die nur Doku, Kommentare oder Konfiguration außerhalb des App-Codes ändern, bekommen keine Nightly.
+- Nightly: nur der Git-Tag – kein GitHub Release, kein Source-Eintrag.
+- Alpha, Beta, RC und Release bekommen beides: GitHub Release und Source-Eintrag (unten).
+- Schlägt bei Alpha, Beta oder RC ein Test fehl: nicht taggen, dem Entwickler den Fehler melden.
+- Das finale Release nie selbstständig erstellen; nur vorschlagen, wenn ein RC bereit ist.
+- Tags pushen (auch Nightly-Tags), GitHub Releases erstellen und die geänderte Source-Datei pushen nur nach OK des
+  Entwicklers. Bis dahin alles lokal vorbereiten (Tag, `.ipa`, Release-Notes, Source-Eintrag) und die Release-Notes zeigen.
+
+**GitHub Release** (ab Alpha): `gh release create <tag> build/ipa/<datei>.ipa --title "StudyHelper <Version> <Stufe> <n>"
+--notes-file <notes>`; Alpha, Beta und RC mit `--prerelease`, nur das finale Release ohne. Die `.ipa` kommt unsigniert
+aus `scripts/build-ipa.sh` (D-030) und hängt als Asset am Release.
+
+**Source-Eintrag** (ab Alpha) in `distribution/source.json`: neuer Eintrag in `apps[].versions[]`, **oben** in der
+Liste, mit `version`, `date` (ISO 8601), `localizedDescription` (die Release-Notes), `downloadURL`
+(`https://github.com/MacherG7/StudyHelper/releases/download/<tag>/<datei>.ipa`) und `size` (Bytes der `.ipa`).
+
+**Release-Notes:** für Nutzer, kurz, auf Deutsch, gegliedert in „Neu“, „Geändert“ und „Behoben“ (leere Abschnitte
+weglassen). GitHub Release und Source-Eintrag haben denselben Text.
+
+**Noch offen / Übergang:** `scripts/bump-version.sh`, `nightly-release.sh`, `publish.sh`, `beta-release.sh` und
+`release.sh` setzen noch den alten Ablauf um und werden für Releases nicht benutzt, bis sie angepasst sind; bis dahin
+Tag, GitHub Release und Source-Eintrag von Hand. Mit dem Entwickler klären: welcher App-Eintrag der Source (bisher
+„StudyHelper Beta“ und „StudyHelper Nightly“) welche Stufe bekommt, und wie `buildVersion`/`CURRENT_PROJECT_VERSION`
+pro Stufe gesetzt wird, damit SideStore/AltStore die Einträge unterscheiden.
 
 ## Stand
 
