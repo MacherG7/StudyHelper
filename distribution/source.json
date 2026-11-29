@@ -164,7 +164,7 @@
     {
       "bundleIdentifier": "MiloG.StudyHelper1",
       "developerName": "MacherG7",
-      "localizedDescription": "StudyHelper digitalisiert deinen Lernstoff einmalig – Fotos von Buchseiten, PDFs und Goodnotes-Exporte – und speichert ihn dauerhaft als Text mit Hervorhebungen. Du ordnest ihn in Fächer und Themen; jeder Eintrag verweist auf die Seite, aus der er stammt.\n\nGoodnotes: „Teilen → Exportieren → PDF“ und dann „In StudyHelper öffnen“.\n\nIn Arbeit: KI-Abfragen, Chat und Karteikarten – ausschließlich mit Inhalten aus deinem Lernstoff.\n\nBeta-Version, benötigt iOS 18 oder neuer.",
+      "localizedDescription": "StudyHelper digitalisiert deinen Lernstoff einmalig – Fotos von Buchseiten, PDFs und Goodnotes-Exporte – und speichert ihn dauerhaft als Text mit Hervorhebungen. Du ordnest ihn in Fächer und Themen; jeder Eintrag verweist auf die Seite, aus der er stammt.\n\nGoodnotes: „Teilen → Exportieren → PDF“ und dann „In StudyHelper öffnen“.\n\nIn Arbeit: KI-Abfragen, Chat und Karteikarten – ausschließlich mit Inhalten aus deinem Lernstoff.\n\nUngetesteter Zwischenstand, kann Fehler enthalten. Benötigt iOS 18 oder neuer.",
       "iconURL": "https://raw.githubusercontent.com/MacherG7/StudyHelper/main/distribution/icon.png",
       "tintColor": "#2F64E0",
       "category": "utilities",
@@ -175,15 +175,24 @@
         }
       },
       "version": "0.0.3",
-      "versionDate": "2026-11-29T10:46:34Z",
-      "versionDescription": "Ungetesteter Stand (Nightly 0)",
-      "downloadURL": "https://github.com/MacherG7/StudyHelper/releases/download/nightly/StudyHelper-nightly.ipa",
-      "size": 7431762,
+      "versionDate": "2026-11-29T21:28:53Z",
+      "versionDescription": "### Neu\n- Neue Update-Kanäle in der Source: Nightly, Alpha, Beta, RC und Release. Wähle den Kanal, der zu dir passt – je weiter vorn, desto neuer und ungetesteter.\n\n### Geändert\n- Die Einstellungen zeigen die Version jetzt wie das Release, z. B. „0.0.3-nightly.1 (Build 17)“.",
+      "downloadURL": "https://github.com/MacherG7/StudyHelper/releases/download/v0.0.3-nightly.1/StudyHelper-0.0.3-nightly.1.ipa",
+      "size": 7431515,
       "beta": true,
       "name": "StudyHelper Nightly",
       "subtitle": "Ungetesteter Stand zum Ausprobieren",
       "channel": "nightly",
       "versions": [
+        {
+          "version": "0.0.3",
+          "buildVersion": "17",
+          "date": "2026-11-29T21:28:53Z",
+          "localizedDescription": "### Neu\n- Neue Update-Kanäle in der Source: Nightly, Alpha, Beta, RC und Release. Wähle den Kanal, der zu dir passt – je weiter vorn, desto neuer und ungetesteter.\n\n### Geändert\n- Die Einstellungen zeigen die Version jetzt wie das Release, z. B. „0.0.3-nightly.1 (Build 17)“.",
+          "downloadURL": "https://github.com/MacherG7/StudyHelper/releases/download/v0.0.3-nightly.1/StudyHelper-0.0.3-nightly.1.ipa",
+          "size": 7431515,
+          "minOSVersion": "18.0"
+        },
         {
           "version": "0.0.3",
           "buildVersion": "0",
@@ -200,8 +209,8 @@
     {
       "title": "Aktuelle Versionen",
       "identifier": "studyhelper-versionen",
-      "caption": "Neueste: 0.0.3 Beta 0 · Stabil: noch keine · Beta: 0.0.3 Beta 0 · Nightly: 0.0.3 Nightly 0",
-      "date": "2026-11-29T14:42:29Z",
+      "caption": "Release: noch keine · RC: noch keine · Beta: 0.0.3 (0) · Alpha: noch keine · Nightly: 0.0.3 Nightly 1",
+      "date": "2026-11-29T21:28:53Z",
       "tintColor": "#2F64E0",
       "appID": "MiloG.StudyHelper1",
       "notify": false
