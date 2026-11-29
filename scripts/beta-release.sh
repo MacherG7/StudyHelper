@@ -118,16 +118,21 @@ ASSET="$ROOT/build/ipa/StudyHelper-$VERSION.ipa"
 mv "$ROOT/build/ipa/StudyHelper.ipa" "$ASSET"
 
 NOTES="$ROOT/build/ipa/notes.md"
+PREV="$(last_release_tag HEAD)"
 {
     if [[ $FINAL == 1 ]]; then
-        echo "Vollversion $NAME ($VERSION), gebaut aus Commit $(git -C "$ROOT" rev-parse --short HEAD)."
+        echo "Vollversion $NAME ($VERSION), gebaut aus Commit [${COMMIT:0:7}](https://github.com/$REPO/commit/$COMMIT)."
     else
-        echo "Beta $BUILD von $NAME ($VERSION), automatisch nach dem Commit gebaut ($(git -C "$ROOT" rev-parse --short HEAD))."
+        echo "⚠️ **Beta** $BUILD von $NAME, gebaut aus Commit [${COMMIT:0:7}](https://github.com/$REPO/commit/$COMMIT)."
+        echo
+        echo "Betas werden nach den automatischen Tests veröffentlicht, die Geräteprüfungen (docs/MANUAL_TESTS.md) stehen"
+        echo "noch aus. Verwendung auf eigene Gefahr."
     fi
     echo
-    echo "## Änderungen"
+    release_build_info "$COMMIT" "$VERSION"
     echo
-    git -C "$ROOT" log -1 --format=%B | grep -v '^Co-Authored-By:' | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}'
+    release_changes "$PREV" HEAD
+    release_full_changelog "$PREV" "$COMMIT" "$REPO"
     echo
     echo "## Installieren"
     echo

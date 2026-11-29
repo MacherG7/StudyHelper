@@ -43,13 +43,23 @@ ASSET="$ROOT/build/ipa/StudyHelper-nightly.ipa"
 mv "$ROOT/build/ipa/StudyHelper.ipa" "$ASSET"
 
 NOTE_FILE="$ROOT/build/ipa/nightly-notes.md"
+PREV="$(last_release_tag origin/main)"
 {
-    echo "**Ungetestet.** Nightly $BUILD von $NAME ($VERSION), gebaut vor den automatischen Tests aus Commit $BASE"
-    [[ "$CHANGED" != "0" ]] && echo "mit $CHANGED noch nicht committeten Änderungen an der App."
+    echo "Dies ist ein ⚠️ **EXPERIMENTELLER, UNGETESTETER** ⚠️ Nightly-Build $BUILD von $NAME, gebaut vor den automatischen Tests."
     echo
-    [[ -n "$NOTES" ]] && { echo "## Was ist neu"; echo; echo "$NOTES"; echo; }
-    echo "Zum direkten Ausprobieren. Die getestete Fassung folgt als Beta. Unsignierte .ipa (App-ID"
-    echo "\`MiloG.StudyHelper1\`), installieren mit SideStore, AltStore, StikStore oder Sideloadly."
+    echo "Nightlies sind nur zum direkten Ausprobieren auf dem Gerät gedacht und enthalten oft Fehler. Die getestete Fassung"
+    echo "folgt als Beta. Verwendung auf eigene Gefahr."
+    echo
+    release_build_info "$BASE" "$VERSION"
+    echo
+    release_changes "$PREV" HEAD
+    [[ "$CHANGED" != "0" ]] && echo "- Noch nicht committete Änderungen an der App ($CHANGED Dateien)"
+    [[ -n "$NOTES" ]] && echo "- $NOTES"
+    release_full_changelog "$PREV" "$TARGET" "$REPO"
+    echo
+    echo "## Installieren"
+    echo
+    echo "Unsignierte .ipa (App-ID \`MiloG.StudyHelper1\`), installieren mit SideStore, AltStore, StikStore oder Sideloadly."
 } > "$NOTE_FILE"
 
 step "Nightly auf GitHub ersetzen"
