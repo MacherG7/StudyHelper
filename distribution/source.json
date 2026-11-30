@@ -164,6 +164,40 @@
     {
       "bundleIdentifier": "MiloG.StudyHelper1",
       "developerName": "MacherG7",
+      "localizedDescription": "StudyHelper digitalisiert deinen Lernstoff einmalig – Fotos von Buchseiten, PDFs und Goodnotes-Exporte – und speichert ihn dauerhaft als Text mit Hervorhebungen. Du ordnest ihn in Fächer und Themen; jeder Eintrag verweist auf die Seite, aus der er stammt.\n\nGoodnotes: „Teilen → Exportieren → PDF“ und dann „In StudyHelper öffnen“.\n\nIn Arbeit: KI-Abfragen, Chat und Karteikarten – ausschließlich mit Inhalten aus deinem Lernstoff.\n\nAlpha-Version: neue Funktionen, getestet, aber noch nicht fertig. Benötigt iOS 18 oder neuer.",
+      "iconURL": "https://raw.githubusercontent.com/MacherG7/StudyHelper/main/distribution/icon.png",
+      "tintColor": "#2F64E0",
+      "category": "utilities",
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSCameraUsageDescription": "StudyHelper nutzt die Kamera, um Buchseiten und Notizen als Lernstoff zu fotografieren oder zu scannen."
+        }
+      },
+      "name": "StudyHelper Alpha",
+      "beta": true,
+      "channel": "alpha",
+      "versions": [
+        {
+          "version": "0.0.4",
+          "buildVersion": "18",
+          "date": "2026-11-30T06:05:08Z",
+          "localizedDescription": "### Neu\n- Bei der Mehrfacherkennung steht die zweite Lesung eines Wortes als Vorschlag („→ Wort?“) bereit, wenn der zweite Durchlauf es anders las.\n\n### Geändert\n- Die Mehrfacherkennung ändert den Text nie: Er ist immer der der einfachen Erkennung.\n- Ob ein Wort bei abweichenden Durchläufen unsicher ist, entscheidet das Wörterbuch. Fachbegriffe und mehrfach vorkommende Wörter zählen dabei als gewollt.\n- Der Hinweis in den Einstellungen und die Seitenwarnung zur Mehrfacherkennung sind angepasst.\n\n### Behoben\n- Die Mehrfacherkennung markierte bekannte Wörter als unsicher, wenn der zweite Durchlauf nur Unsinn, nichts oder ein Wortstück las.",
+          "downloadURL": "https://github.com/MacherG7/StudyHelper/releases/download/v0.0.4-alpha.1/StudyHelper-0.0.4-alpha.1.ipa",
+          "size": 7439511,
+          "minOSVersion": "18.0"
+        }
+      ],
+      "subtitle": "Neue Funktionen, getestet, noch nicht fertig",
+      "version": "0.0.4",
+      "versionDate": "2026-11-30T06:05:08Z",
+      "versionDescription": "### Neu\n- Bei der Mehrfacherkennung steht die zweite Lesung eines Wortes als Vorschlag („→ Wort?“) bereit, wenn der zweite Durchlauf es anders las.\n\n### Geändert\n- Die Mehrfacherkennung ändert den Text nie: Er ist immer der der einfachen Erkennung.\n- Ob ein Wort bei abweichenden Durchläufen unsicher ist, entscheidet das Wörterbuch. Fachbegriffe und mehrfach vorkommende Wörter zählen dabei als gewollt.\n- Der Hinweis in den Einstellungen und die Seitenwarnung zur Mehrfacherkennung sind angepasst.\n\n### Behoben\n- Die Mehrfacherkennung markierte bekannte Wörter als unsicher, wenn der zweite Durchlauf nur Unsinn, nichts oder ein Wortstück las.",
+      "downloadURL": "https://github.com/MacherG7/StudyHelper/releases/download/v0.0.4-alpha.1/StudyHelper-0.0.4-alpha.1.ipa",
+      "size": 7439511
+    },
+    {
+      "bundleIdentifier": "MiloG.StudyHelper1",
+      "developerName": "MacherG7",
       "localizedDescription": "StudyHelper digitalisiert deinen Lernstoff einmalig – Fotos von Buchseiten, PDFs und Goodnotes-Exporte – und speichert ihn dauerhaft als Text mit Hervorhebungen. Du ordnest ihn in Fächer und Themen; jeder Eintrag verweist auf die Seite, aus der er stammt.\n\nGoodnotes: „Teilen → Exportieren → PDF“ und dann „In StudyHelper öffnen“.\n\nIn Arbeit: KI-Abfragen, Chat und Karteikarten – ausschließlich mit Inhalten aus deinem Lernstoff.\n\nUngetesteter Zwischenstand, kann Fehler enthalten. Benötigt iOS 18 oder neuer.",
       "iconURL": "https://raw.githubusercontent.com/MacherG7/StudyHelper/main/distribution/icon.png",
       "tintColor": "#2F64E0",
@@ -174,16 +208,25 @@
           "NSCameraUsageDescription": "StudyHelper nutzt die Kamera, um Buchseiten und Notizen als Lernstoff zu fotografieren oder zu scannen."
         }
       },
-      "version": "0.0.3",
-      "versionDate": "2026-11-29T21:28:53Z",
-      "versionDescription": "### Neu\n- Neue Update-Kanäle in der Source: Nightly, Alpha, Beta, RC und Release. Wähle den Kanal, der zu dir passt – je weiter vorn, desto neuer und ungetesteter.\n\n### Geändert\n- Die Einstellungen zeigen die Version jetzt wie das Release, z. B. „0.0.3-nightly.1 (Build 17)“.",
-      "downloadURL": "https://github.com/MacherG7/StudyHelper/releases/download/v0.0.3-nightly.1/StudyHelper-0.0.3-nightly.1.ipa",
-      "size": 7431515,
+      "version": "0.0.4",
+      "versionDate": "2026-11-30T06:05:08Z",
+      "versionDescription": "### Neu\n- Bei der Mehrfacherkennung steht die zweite Lesung eines Wortes als Vorschlag („→ Wort?“) bereit, wenn der zweite Durchlauf es anders las.\n\n### Geändert\n- Die Mehrfacherkennung ändert den Text nie: Er ist immer der der einfachen Erkennung.\n- Ob ein Wort bei abweichenden Durchläufen unsicher ist, entscheidet das Wörterbuch. Fachbegriffe und mehrfach vorkommende Wörter zählen dabei als gewollt.\n- Der Hinweis in den Einstellungen und die Seitenwarnung zur Mehrfacherkennung sind angepasst.\n\n### Behoben\n- Die Mehrfacherkennung markierte bekannte Wörter als unsicher, wenn der zweite Durchlauf nur Unsinn, nichts oder ein Wortstück las.",
+      "downloadURL": "https://github.com/MacherG7/StudyHelper/releases/download/v0.0.4-alpha.1/StudyHelper-0.0.4-alpha.1.ipa",
+      "size": 7439511,
       "beta": true,
       "name": "StudyHelper Nightly",
       "subtitle": "Ungetesteter Stand zum Ausprobieren",
       "channel": "nightly",
       "versions": [
+        {
+          "version": "0.0.4",
+          "buildVersion": "18",
+          "date": "2026-11-30T06:05:08Z",
+          "localizedDescription": "### Neu\n- Bei der Mehrfacherkennung steht die zweite Lesung eines Wortes als Vorschlag („→ Wort?“) bereit, wenn der zweite Durchlauf es anders las.\n\n### Geändert\n- Die Mehrfacherkennung ändert den Text nie: Er ist immer der der einfachen Erkennung.\n- Ob ein Wort bei abweichenden Durchläufen unsicher ist, entscheidet das Wörterbuch. Fachbegriffe und mehrfach vorkommende Wörter zählen dabei als gewollt.\n- Der Hinweis in den Einstellungen und die Seitenwarnung zur Mehrfacherkennung sind angepasst.\n\n### Behoben\n- Die Mehrfacherkennung markierte bekannte Wörter als unsicher, wenn der zweite Durchlauf nur Unsinn, nichts oder ein Wortstück las.",
+          "downloadURL": "https://github.com/MacherG7/StudyHelper/releases/download/v0.0.4-alpha.1/StudyHelper-0.0.4-alpha.1.ipa",
+          "size": 7439511,
+          "minOSVersion": "18.0"
+        },
         {
           "version": "0.0.3",
           "buildVersion": "17",
@@ -209,8 +252,8 @@
     {
       "title": "Aktuelle Versionen",
       "identifier": "studyhelper-versionen",
-      "caption": "Release: noch keine · RC: noch keine · Beta: 0.0.3 (0) · Alpha: noch keine · Nightly: 0.0.3 Nightly 1",
-      "date": "2026-11-29T21:28:53Z",
+      "caption": "Release: noch keine · RC: noch keine · Beta: 0.0.3 (0) · Alpha: 0.0.4 Alpha 1 · Nightly: 0.0.4 Alpha 1",
+      "date": "2026-11-30T06:05:08Z",
       "tintColor": "#2F64E0",
       "appID": "MiloG.StudyHelper1",
       "notify": false
