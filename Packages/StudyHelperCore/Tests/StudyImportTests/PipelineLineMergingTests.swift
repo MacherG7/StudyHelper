@@ -117,14 +117,16 @@ struct PipelineLineMergingTests {
         #expect(lines[0].status == .confident)
     }
 
-    @Test("Variation: gleiches Wort an anderer Stelle gilt nicht als stabil")
+    @Test("Variation: nur ein ähnlich anderes Wort am selben Ort zählt, Text an anderer Stelle sagt nichts")
     func variationNeedsSamePlace() {
         let first = [mockLine("Wort", x: 0.1, y: 0.1)]
-        let moved = [mockLine("Wort", x: 0.6, y: 0.5)]
-        let result = LineMerging.markVariation(first: first, second: moved)
-        #expect(result.variedWords == 1)
+        let moved = LineMerging.markVariation(first: first, second: [mockLine("Wort", x: 0.6, y: 0.5)])
+        #expect(moved.variedWords == 0, "kein Gegenstück am selben Ort: kein Beleg gegen die erste Lesung")
         let same = LineMerging.markVariation(first: first, second: [mockLine("wort", x: 0.1, y: 0.1)])
         #expect(same.variedWords == 0, "Groß-/Kleinschreibung ist egal")
+        let different = LineMerging.markVariation(first: first, second: [mockLine("Wart", x: 0.1, y: 0.1)])
+        #expect(different.variedWords == 1)
+        #expect(different.lines[0].words[0].secondReading == "Wart")
     }
 
     // MARK: Verbatim text when merging

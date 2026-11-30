@@ -1,3 +1,4 @@
+import Foundation
 import StudyCore
 import Testing
 @testable import StudyImport
@@ -32,17 +33,59 @@ struct MultiPassVariationTests {
         #expect(flagged(first: split, second: joined).isEmpty)
     }
 
-    @Test("Ein kurzes Wort ohne Gegenstück im zweiten Durchlauf bleibt unmarkiert, ein langes wird markiert")
-    func tinyWordMissing() {
+    @Test("Ein Wort ohne Gegenstück im zweiten Durchlauf bleibt unmarkiert, gleich wie lang")
+    func missingWordIsNoEvidence() {
         let first = [word("baut", x: 0.1), word("ab", x: 0.25, width: 0.03), word("Bodenschätze", x: 0.3, width: 0.2)]
         let second = [word("baut", x: 0.1)]
-        #expect(flagged(first: first, second: second) == ["Bodenschätze"])
+        #expect(flagged(first: first, second: second).isEmpty)
     }
 
-    @Test("Anders gelesenes Wort bleibt markiert, auch ein kurzes")
+    @Test("Anders gelesenes Wort bleibt markiert, auch ein kurzes, und die zweite Lesung wird gespeichert")
     func differentReadingStaysMarked() {
         let first = [word("Das", x: 0.1), word("grüne", x: 0.25)]
         let second = [word("Dos", x: 0.1), word("grune", x: 0.25)]
         #expect(flagged(first: first, second: second) == ["Das", "grüne"])
+        let marked = LineMerging.markVariation(first: [line(first)], second: [line(second)])
+        #expect(marked.lines[0].words.map(\.secondReading) == ["Dos", "grune"])
+        #expect(marked.lines[0].words.map(\.text) == ["Das", "grüne"], "der Text des ersten Durchlaufs bleibt")
+        #expect(marked.variedWords == 2)
+    }
+
+    @Test("Eine ganz andere Lesung am ähnlichen Ort ist keine Lesung des Wortes")
+    func farReadingIsIgnored() {
+        let first = [word("Klima", x: 0.1)]
+        let second = [word("Boden", x: 0.1)]
+        #expect(flagged(first: first, second: second).isEmpty)
+    }
+
+    @Test("Nur ein anhängendes Symbol oder Satzzeichen unterscheidet die Lesungen: dasselbe Wort")
+    func symbolOnlyDifferenceIsSameWord() {
+        #expect(flagged(first: [word("Summe=", x: 0.1)], second: [word("Summe", x: 0.1)]).isEmpty)
+        #expect(flagged(first: [word("Boden", x: 0.1)], second: [word("Boden→", x: 0.1)]).isEmpty)
+        #expect(flagged(first: [word("Wasser+", x: 0.1)], second: [word("Wasser", x: 0.1)]).isEmpty)
+    }
+
+    @Test("Ein Stück eines anders getrennten Wortes ist keine zweite Lesung")
+    func pieceOfWordIsIgnored() {
+        let first = [word("Bodenschätze", x: 0.1, width: 0.25)]
+        let second = [word("schätze", x: 0.22, width: 0.13)]
+        #expect(flagged(first: first, second: second).isEmpty)
+    }
+
+    @Test("Anders getrennt und anders gelesen: die zusammengesetzte Lesung ist die zweite Lesung")
+    func joinedReading() {
+        let first = [word("Bodenschätze", x: 0.1, width: 0.25)]
+        let second = [word("Boden", x: 0.1, width: 0.1), word("schatze", x: 0.22, width: 0.13)]
+        let marked = LineMerging.markVariation(first: [line(first)], second: [line(second)])
+        #expect(marked.lines[0].words[0].secondReading == "Bodenschatze")
+    }
+
+    @Test("Ohne Abweichung bleibt das Wort unverändert, auch im gespeicherten Format")
+    func untouchedWordKeepsItsFormat() throws {
+        let first = [word("Chlorophyll", x: 0.1, width: 0.2)]
+        let marked = LineMerging.markVariation(first: [line(first)], second: [line(first)])
+        #expect(marked.lines[0].words[0] == first[0])
+        let json = String(decoding: try JSONEncoder().encode(marked.lines[0].words[0]), as: UTF8.self)
+        #expect(!json.contains("secondReading"))
     }
 }

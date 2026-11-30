@@ -296,7 +296,9 @@ nonisolated struct UITestWordCandidateProvider: WordCandidateProviding {
                 suggestion.first?.lowercased() == word.first?.lowercased() && abs(suggestion.count - word.count) <= 3
                     && !local.contains { $0.lowercased() == suggestion.lowercased() }
             }
-        let merged = local.map { ($0, Set<WordCandidateSource>([.lineAlternative])) } + model.map { ($0, [.model]) }
+        let second = WordReview.secondReading(line: request.line, wordIndex: request.wordIndex)?.lowercased()
+        let merged = local.map { ($0, Set<WordCandidateSource>([$0.lowercased() == second ? .secondPass : .lineAlternative])) }
+            + model.map { ($0, [.model]) }
         return merged.enumerated().map { index, item in
             WordCandidate(text: item.0, score: 1 - Double(index) * 0.1, sources: item.1)
         }

@@ -46,7 +46,8 @@ final class PageCollector: @unchecked Sendable {
 if args[1] == "dump" {
     let data = try Data(contentsOf: URL(fileURLWithPath: args[2]))
     let selected = Set(args.dropFirst(4).filter { !$0.hasPrefix("--") }.compactMap { Int($0) }.map { $0 - 1 })
-    // --multipass: the app's "Mehrfacherkennung" (second pass; words read differently become uncertain).
+    // --multipass: the app's "Mehrfacherkennung" (second pass; a close but different reading is stored as the word's
+    // `secondReading` and the review then decides with the dictionary whether the word is marked, D-054).
     let pipeline = DigitizationPipeline(
         recognizer: VisionTextRecognizer(), settings: PipelineSettings(multiPass: args.contains("--multipass")))
     let collector = PageCollector()

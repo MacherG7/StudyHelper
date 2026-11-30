@@ -94,6 +94,7 @@ public enum CorrectionMerger {
             for i in line.words.indices {
                 line.words[i].status = .confident
                 line.words[i].reviewReasons = []
+                line.words[i].secondReading = nil
                 line.words[i].isUserConfirmed = false
             }
             result[lineIndex] = line
@@ -150,10 +151,12 @@ public enum CorrectionMerger {
                     text: token.original, rect: rects[index], confidence: line.confidence, color: line.color,
                     status: status, reviewReasons: status == .confident ? [] : line.reviewReasons)
             }
+            if word.text != token.original { word.secondReading = nil }
             word.text = token.original
             if confirmed.contains(index) {
                 word.status = .confident
                 word.reviewReasons = []
+                word.secondReading = nil
                 word.isUserConfirmed = true
             } else {
                 word.isUserConfirmed = false

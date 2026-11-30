@@ -170,7 +170,9 @@ Vor Sitzungsende oder bei knappem Kontext hier aktualisieren.
 - **Offen:** Geräteprüfungen MT-1.1–1.48, MT-2.1–2.12, MT-3.4–3.8, MT-3.14/3.15 und MT-S.1–S.7 (macht der Entwickler).
   Vorschläge zu `scripts/test.sh` (Simulator-Package-Lauf optional, UI-Tests parallel/filterbar) warten auf Entscheidung.
 - **3c-1 fertig (0.0.3):** Farblegende pro Fach, Hervorhebungs-Overlay, Position anpassen, gestylte Themen (D-051, SchemaV3).
+- **Wortebene:** einzelne Wörter markieren und einzeln unterstrichene Wörter erkennen (D-049); Mehrfacherkennung ändert den
+  Text nie, speichert die zweite Lesung am Wort und lässt das Wörterbuch über die Markierung entscheiden (D-050, D-054).
 - **Release-Stufen (D-053):** Nightly/Alpha/Beta/RC/Release mit `scripts/release.sh`, ein Source-Eintrag pro Stufe,
   Build-Nummer beim Release; ersetzt das automatische Beta-Release. Erste Tags nach neuem Schema ab 0.0.3.
-- **Nächster Schritt:** Phase 3c-2 Formeln (0.0.4). Datensicherung
+- **Nächster Schritt:** Phase 3c-2 Formeln (Version nach Rückfrage; 0.0.4 ist die Alpha der Mehrfacherkennung). Datensicherung
   (früher 3b) kommt in Phase 8, KI-Transkription (früher 3f) entfällt (D-048).

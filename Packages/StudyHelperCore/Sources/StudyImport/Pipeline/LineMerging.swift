@@ -300,18 +300,28 @@ enum LineMerging {
         return result
     }
 
-    /// Words of at most this many letters are not marked when the second pass has no word at their place at all:
-    /// the smaller second rendering loses tiny words ("ab", "so", "Das"), which says nothing about the first reading.
-    static let tinyWordLetters = 3
     /// Minimum overlap (share of the smaller box) for two boxes to be the same place.
     static let samePlaceOverlap = 0.5
+    /// A second reading further from the first than this (normalized edit distance) is not a variant of the word but
+    /// another word at a similar place; it says nothing about the first reading.
+    static let maximumReadingDistance = 0.5
+    /// A second reading must have between these shares of the first reading's length: a piece of a word the second
+    /// pass split differently is no reading of the word.
+    static let readingLengthRatio = 0.6...1.6
 
-    /// Marks words that the second recognition pass did not read the same way. A word is stable if the other pass
-    /// read the same text at the same place, also when it split or joined words differently ("Boden schätze" vs
-    /// "Bodenschätze") and when its box is merely shifted or a different size (the second pass is a smaller rendering).
-    /// A word that the second pass has no word for at all is only marked if it is longer than a tiny word.
+    /// Compares the second recognition pass with the first and records where it read a word differently (D-054).
+    ///
+    /// The text of the first pass is never changed. A word is stable if the other pass read the same text at the same
+    /// place, also when it split or joined words differently ("Boden schätze" vs "Bodenschätze") and when its box is
+    /// merely shifted or a different size (the second pass is a smaller rendering). A word the second pass has no word
+    /// for, or only a far different one, is not marked either: that is no second reading, so it says nothing against
+    /// the first. Only a close but different reading at the same place ("grüne" – "grune", "auch" – "lauch") makes the
+    /// word "uncertain" (`variesBetweenPasses`) and is stored as `secondReading`; the word review then decides with
+    /// the dictionary whether the word is marked and offers the second reading as a suggestion.
     static func markVariation(first: [RecognizedLine], second: [RecognizedLine]) -> (lines: [RecognizedLine], variedWords: Int) {
-        let others = second.flatMap(\.words).map { (text: WordTokenizer.normalize($0.text), rect: $0.rect) }
+        let others = second.flatMap(\.words).map {
+            (text: WordTokenizer.normalize($0.text), core: WordReview.splitPunctuation($0.text).core, rect: $0.rect)
+        }
 
         func samePlace(_ a: NormalizedRect, _ b: NormalizedRect) -> Bool {
             max(a.coverage(by: b), b.coverage(by: a)) >= samePlaceOverlap
@@ -342,19 +352,35 @@ enum LineMerging {
             for w in result[l].words.indices {
                 let word = result[l].words[w]
                 let normalized = WordTokenizer.normalize(word.text)
-                let nearby = others.filter { samePlace(word.rect, $0.rect) }
-                let split = nearby.sorted { $0.rect.minX < $1.rect.minX }.map(\.text).joined()
+                let nearby = others.filter { samePlace(word.rect, $0.rect) }.sorted { $0.rect.minX < $1.rect.minX }
+                let joined = nearby.map(\.text).joined()
                 let stable = nearby.contains { $0.text == normalized }
-                    || (nearby.count > 1 && split == normalized)
+                    || (nearby.count > 1 && joined == normalized)
                     || joinedStable.contains([l, w])
-                    || (nearby.isEmpty && normalized.filter(\.isLetter).count <= tinyWordLetters)
-                if !stable {
-                    varied += 1
-                    lineVaried = true
-                    result[l].words[w].status = result[l].words[w].status.atLeast(.uncertain)
-                    if !result[l].words[w].reviewReasons.contains(.variesBetweenPasses) {
-                        result[l].words[w].reviewReasons.append(.variesBetweenPasses)
+                guard !stable, !nearby.isEmpty else { continue }
+
+                // The closest reading at this place: one of the words there, or all of them as one word.
+                var readings = nearby.map(\.core)
+                if nearby.count > 1 { readings.append(nearby.map(\.core).joined()) }
+                let letters = Double(normalized.count)
+                // A reading that only lacks or adds a symbol ("Summe=" – "Summe") is the same word.
+                let ownCore = WordTokenizer.normalize(WordReview.splitPunctuation(word.text).core)
+                let reading = readings
+                    .filter { candidate in
+                        let ratio = Double(WordTokenizer.normalize(candidate).count) / max(1, letters)
+                        return !candidate.isEmpty && WordTokenizer.normalize(candidate) != ownCore
+                            && readingLengthRatio.contains(ratio)
+                            && WordCandidateRanking.distance(candidate, word.text) <= maximumReadingDistance
                     }
+                    .min { WordCandidateRanking.distance($0, word.text) < WordCandidateRanking.distance($1, word.text) }
+                guard let reading else { continue }
+
+                varied += 1
+                lineVaried = true
+                result[l].words[w].secondReading = reading
+                result[l].words[w].status = result[l].words[w].status.atLeast(.uncertain)
+                if !result[l].words[w].reviewReasons.contains(.variesBetweenPasses) {
+                    result[l].words[w].reviewReasons.append(.variesBetweenPasses)
                 }
             }
             if lineVaried {

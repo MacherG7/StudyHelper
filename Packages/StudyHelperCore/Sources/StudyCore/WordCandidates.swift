@@ -14,6 +14,8 @@ public enum WordCandidateSource: String, Sendable, Hashable, Codable {
     case spelling
     /// The word at the same position in the recognizer's alternative readings of the line.
     case lineAlternative
+    /// How the second pass of "Mehrfacherkennung" read the word (an independent reading, D-054).
+    case secondPass
     /// Moved up or down by the on-device model (it may only reorder the given candidates).
     case model
 }
@@ -239,11 +241,16 @@ public enum WordCandidateRanking {
     /// Suggestions without reading the ink again (`WordReview.localSuggestions`, split by source).
     public struct LocalLists: Sendable, Hashable {
         public var terms: [String]
+        /// The second reading of the word in the second pass of "Mehrfacherkennung" (at most one).
+        public var secondPass: [String]
         public var lineAlternatives: [String]
         public var spelling: [String]
 
-        public init(terms: [String] = [], lineAlternatives: [String] = [], spelling: [String] = []) {
+        public init(
+            terms: [String] = [], lineAlternatives: [String] = [], spelling: [String] = [], secondPass: [String] = []
+        ) {
             self.terms = terms
+            self.secondPass = secondPass
             self.lineAlternatives = lineAlternatives
             self.spelling = spelling
         }
@@ -259,7 +266,8 @@ public enum WordCandidateRanking {
             return LocalLists(
                 terms: WordReview.similarTerms(word: word, terms: terms),
                 lineAlternatives: WordReview.lineCandidateWords(line: line, wordIndex: wordIndex),
-                spelling: checker.guesses(for: word))
+                spelling: checker.guesses(for: word),
+                secondPass: WordReview.secondReading(line: line, wordIndex: wordIndex).map { [$0] } ?? [])
         }
     }
 
@@ -269,6 +277,9 @@ public enum WordCandidateRanking {
     static let knownBonus = 0.75
     static let farPenalty = 1.0
     static let termWeight = 0.9
+    /// A reading of the ink at another scale: as independent as a re-reading, but only one candidate and without the
+    /// crop around the word, so it weighs less than the re-readings (1) and more than the line alternatives.
+    static let secondPassWeight = 0.8
     static let lineAlternativeWeight = 0.5
     static let spellingWeight = 0.45
     /// Closeness filter: normalized edit distance to the written word …
@@ -435,8 +446,8 @@ public enum WordCandidateRanking {
             if distance(best, writtenCore) > maximumDistanceToWritten { e.score -= farPenalty }
         }
         let localLists: [([String], Double, WordCandidateSource)] = [
-            (local.terms, termWeight, .term), (local.lineAlternatives, lineAlternativeWeight, .lineAlternative),
-            (local.spelling, spellingWeight, .spelling),
+            (local.terms, termWeight, .term), (local.secondPass, secondPassWeight, .secondPass),
+            (local.lineAlternatives, lineAlternativeWeight, .lineAlternative), (local.spelling, spellingWeight, .spelling),
         ]
         for (words, weight, source) in localLists {
             for (rank, word) in words.compactMap({ clean($0, written: writtenCore) }).prefix(readingDepth).enumerated() {
@@ -544,7 +555,8 @@ public enum WordCandidateRanking {
         let writtenIsKnown = written.map { WordReview.isKnownWord($0, dictionary: lexicon) } ?? false
         var result: [WordCandidate] = []
         for (index, candidate) in candidates.enumerated() where result.count < max(0, limit) {
-            if writtenIsKnown, candidate.readings == 0, !candidate.sources.contains(.term) { continue }
+            // Terms and the second pass' reading stay: the word is marked because of exactly that reading.
+            if writtenIsKnown, candidate.readings == 0, candidate.sources.isDisjoint(with: [.term, .secondPass]) { continue }
             if WordReview.isKnownWord(candidate.text, dictionary: lexicon)
                 || (allowsUnknownBest && index == 0 && candidate.readings >= plausibleReadings) {
                 result.append(candidate)

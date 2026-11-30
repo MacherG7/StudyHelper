@@ -62,6 +62,11 @@ public struct RecognizedWord: Codable, Hashable, Sendable {
     public var color: RGBColor?
     public var status: ConfidenceStatus
     public var reviewReasons: [ReviewReason]
+    /// How the second pass of "Mehrfacherkennung" read this word at the same place when it read it differently
+    /// (D-054). The text of the word stays the first reading; this is an independent second reading that the word
+    /// review weighs (dictionary) and offers as a suggestion. Stored only when set, so that blobs of other words stay
+    /// unchanged.
+    public var secondReading: String?
     /// Stored only when true, so that blobs of untouched words stay unchanged.
     private var userConfirmed: Bool?
 
@@ -75,7 +80,7 @@ public struct RecognizedWord: Codable, Hashable, Sendable {
     public init(
         text: String, rect: NormalizedRect, confidence: Double = 1,
         color: RGBColor? = nil, status: ConfidenceStatus = .confident,
-        reviewReasons: [ReviewReason] = [], isUserConfirmed: Bool = false
+        reviewReasons: [ReviewReason] = [], isUserConfirmed: Bool = false, secondReading: String? = nil
     ) {
         self.text = text
         self.rect = rect
@@ -83,6 +88,7 @@ public struct RecognizedWord: Codable, Hashable, Sendable {
         self.color = color
         self.status = status
         self.reviewReasons = reviewReasons
+        self.secondReading = secondReading
         self.userConfirmed = isUserConfirmed ? true : nil
     }
 
@@ -101,6 +107,7 @@ public struct RecognizedWord: Codable, Hashable, Sendable {
         color = try c.decodeIfPresent(RGBColor.self, forKey: .color)
         status = try c.decodeIfPresent(ConfidenceStatus.self, forKey: .status) ?? .confident
         reviewReasons = try c.decodeIfPresent([ReviewReason].self, forKey: .reviewReasons) ?? []
+        secondReading = (try? c.decodeIfPresent(String.self, forKey: .secondReading)) ?? nil
         userConfirmed = (try? c.decodeIfPresent(Bool.self, forKey: .userConfirmed)) == true ? true : nil
     }
 }

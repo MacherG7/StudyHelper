@@ -87,14 +87,30 @@ struct PipelineMockTests {
         #expect(page.result.warnings[0].contains("1 Wort"))
     }
 
-    @Test("Mehrfacherkennung: ein Wort, das im zweiten Durchlauf fehlt, ist unsicher")
+    @Test("Mehrfacherkennung: ein Wort, das im zweiten Durchlauf fehlt, ist kein Zweifel am ersten Durchlauf")
     func multiPassMissingWord() async throws {
         let recognizer = CountingRecognizer { number, _, _ in
             number == 0 ? mockOutput(mockLine("eins zwei drei")) : mockOutput(mockLine("eins zwei", wordWidth: 0.1))
         }
         let page = try await pipeline(recognizer, settings: PipelineSettings(multiPass: true)).digitizeImage(blankImage())
         let line = try #require(page.result.lines.first)
-        #expect(line.words.filter(\.needsReview).map(\.text) == ["drei"])
+        #expect(line.words.filter(\.needsReview).isEmpty)
+        #expect(line.words.allSatisfy { $0.secondReading == nil })
+    }
+
+    @Test("Mehrfacherkennung: die zweite Lesung steht am Wort, der Text bleibt der des ersten Durchlaufs")
+    func multiPassStoresSecondReading() async throws {
+        let recognizer = CountingRecognizer { number, _, _ in
+            number == 0 ? mockOutput(mockLine("Chlorophyll ist grüne Farbe")) : mockOutput(mockLine("Chlorophyll ist grune Farbe"))
+        }
+        let page = try await pipeline(recognizer, settings: PipelineSettings(multiPass: true)).digitizeImage(blankImage())
+        let line = try #require(page.result.lines.first)
+        #expect(line.words.map(\.secondReading) == [nil, nil, "grune", nil])
+        let single = try await pipeline(
+            CountingRecognizer { _, _, _ in mockOutput(mockLine("Chlorophyll ist grüne Farbe")) },
+            settings: PipelineSettings(multiPass: false)).digitizeImage(blankImage())
+        #expect(single.result.lines.first?.text == line.text)
+        #expect(single.result.lines.first?.words.allSatisfy { $0.secondReading == nil } == true)
     }
 
     @Test("Eine niedrige Konfidenz bleibt neben variesBetweenPasses erhalten")

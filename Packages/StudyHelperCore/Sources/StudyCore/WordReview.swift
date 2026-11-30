@@ -70,6 +70,8 @@ public struct ReviewToken: Hashable, Sendable {
     public var wordIndex: Int?
     /// Why the recognizer doubts the word (the word's reasons, or the line's for a token without recognized word).
     public var reasons: [ReviewReason] = []
+    /// How the second pass of "Mehrfacherkennung" read the word (`RecognizedWord.secondReading`), D-054.
+    public var secondReading: String?
 
     /// The word without surrounding punctuation and quotes ("„System" → "System").
     public var core: String { WordReview.splitPunctuation(text).core }
@@ -98,7 +100,8 @@ public enum WordReview {
         public var illegibleLines: [UUID]
         /// Marked words that a confirmed reading of the ink removes (D-047): every spelling mark, and recognizer marks
         /// of real dictionary words (the recognizer doubted a word that exists; reading it again the same way
-        /// settles it). Recognizer marks of unknown or illegible words stay.
+        /// settles it), also when the second pass read a real word instead (D-054). Recognizer marks of unknown or
+        /// illegible words stay.
         public var confirmable: Set<WordReference>
 
         /// Open places: marked words plus illegible lines.
@@ -158,12 +161,14 @@ public enum WordReview {
             let status: ConfidenceStatus
             let confirmed: Bool
             let reasons: [ReviewReason]
+            var secondReading: String?
             if let wordIndex {
                 let word = words[wordIndex]
                 rect = word.rect.isEmpty ? slice(of: line, range: token.range, total: total) : word.rect
                 status = word.status
                 confirmed = word.isUserConfirmed
                 reasons = word.reviewReasons
+                secondReading = word.secondReading
             } else {
                 rect = slice(of: line, range: token.range, total: total)
                 status = inheritedStatus(of: line)
@@ -172,7 +177,7 @@ public enum WordReview {
             }
             result.append(ReviewToken(
                 index: index, text: token.original, range: token.range, rect: rect, status: status,
-                isUserConfirmed: confirmed, wordIndex: wordIndex, reasons: reasons))
+                isUserConfirmed: confirmed, wordIndex: wordIndex, reasons: reasons, secondReading: secondReading))
         }
         return result
     }
@@ -266,18 +271,11 @@ public enum WordReview {
             var marked: [Int] = []
             for token in tokens where !token.isUserConfirmed && !isStructural(token.text) {
                 let reference = WordReference(lineID: line.id, wordIndex: token.index)
-                let reason: MarkReason?
-                if token.status != .confident {
-                    let known = token.status == .uncertain && isKnownWord(token.text, dictionary: dictionary)
-                    if known, isWeaklyDoubtedShortWord(token) {
-                        reason = nil
-                    } else {
-                        reason = .recognizer
-                        if known { result.confirmable.insert(reference) }
-                    }
-                } else {
-                    let isLast = token.index == tokens.count - 1
-                    let isFirst = token.index == 0
+                let isLast = token.index == tokens.count - 1
+                let isFirst = token.index == 0
+                /// The spell-check rule for the token as written (also used for doubted words the recognizer's
+                /// doubt says nothing about).
+                func spellingReason() -> MarkReason? {
                     // Words that may complete a hyphen fragment: the rest of the line, then the first words of the
                     // next lines (the reading order may put the continuation a line further down).
                     var following: [String] = []
@@ -290,7 +288,38 @@ public enum WordReview {
                     let correct = isSpelledCorrectly(
                         token.text, dictionary: dictionary, nextLineStart: isLast ? next?.text : nil,
                         previousLineEnd: isFirst ? previous?.text : nil, following: following)
-                    reason = correct || isRepeated(token.text) ? nil : .spelling
+                    return correct || isRepeated(token.text) ? nil : .spelling
+                }
+                let reason: MarkReason?
+                if token.status != .confident {
+                    if let second = variationOnlyReading(of: token) {
+                        // Only the second pass doubts the word (D-054): the dictionary weighs the two readings.
+                        let firstKnown = isKnownWord(token.text, dictionary: dictionary)
+                        let secondKnown = isKnownWord(second, dictionary: dictionary)
+                        if secondKnown, firstKnown {
+                            // Two real words ("auch" – "lauch"): a real ambiguity, except for tiny words.
+                            reason = isWeaklyDoubtedShortWord(token) ? nil : .recognizer
+                        } else if secondKnown {
+                            // The written word is none (or accepted by a rule, e.g. repeated on the page).
+                            reason = spellingReason() == nil ? nil : .recognizer
+                        } else if firstKnown {
+                            // The other reading is no word: nothing speaks against the first.
+                            reason = nil
+                        } else {
+                            reason = spellingReason()
+                        }
+                        if reason != nil { result.confirmable.insert(reference) }
+                    } else {
+                        let known = token.status == .uncertain && isKnownWord(token.text, dictionary: dictionary)
+                        if known, isWeaklyDoubtedShortWord(token) {
+                            reason = nil
+                        } else {
+                            reason = .recognizer
+                            if known { result.confirmable.insert(reference) }
+                        }
+                    }
+                } else {
+                    reason = spellingReason()
                     if reason != nil { result.confirmable.insert(reference) }
                 }
                 if let reason {
@@ -310,8 +339,8 @@ public enum WordReview {
     /// Longest known word that is not marked when the recognizer doubts it only weakly.
     static let maximumWeaklyDoubtedLetters = 3
     /// Doubts that do not concern the word itself: low confidence of the whole line (Vision gives no confidence per
-    /// word) and a different reading or box in the second pass of "Mehrfacherkennung" (tiny words easily miss the
-    /// box overlap the comparison needs; on the real export "ab" and "Das" were marked this way).
+    /// word) and a close but different reading in the second pass of "Mehrfacherkennung" (D-054; tiny words flip
+    /// easily between two renderings, on the real export "ab" and "Das" were marked this way).
     static let weakDoubts: Set<ReviewReason> = [.lowConfidence, .variesBetweenPasses]
 
     /// The comparison form of a word for the repetition rule: the core lowercased (NFC), only for words of letters
@@ -337,10 +366,32 @@ public enum WordReview {
         return keys
     }
 
+    /// The second reading of a word whose only doubt is that the second pass read it differently (D-054); nil for any
+    /// other word (also a word with older data: marked as varying without a stored reading).
+    static func variationOnlyReading(of token: ReviewToken) -> String? {
+        guard doubts(of: token) == [.variesBetweenPasses], let second = token.secondReading else { return nil }
+        let core = splitPunctuation(second).core
+        return core.isEmpty ? nil : core
+    }
+
+    /// The second-pass reading of the word at `wordIndex` (a token index) of the line, without punctuation; nil if
+    /// the second pass read it the same way or there is no second pass.
+    public static func secondReading(line: RecognizedLine, wordIndex: Int) -> String? {
+        let all = tokens(of: line)
+        guard all.indices.contains(wordIndex), let second = all[wordIndex].secondReading else { return nil }
+        let core = splitPunctuation(second).core
+        return core.isEmpty ? nil : core
+    }
+
+    /// The reasons that speak against the reading: all but the agreement with the reduced PDF (not a doubt).
+    static func doubts(of token: ReviewToken) -> [ReviewReason] {
+        token.reasons.filter { $0 != .confirmedByReducedPDF }
+    }
+
     /// A short known word ("ab", "Das") that the recognizer doubts only weakly (`weakDoubts`) is not marked.
     static func isWeaklyDoubtedShortWord(_ token: ReviewToken) -> Bool {
-        token.core.count <= maximumWeaklyDoubtedLetters && !token.reasons.isEmpty
-            && token.reasons.allSatisfy(weakDoubts.contains)
+        let reasons = doubts(of: token)
+        return token.core.count <= maximumWeaklyDoubtedLetters && !reasons.isEmpty && reasons.allSatisfy(weakDoubts.contains)
     }
 
     /// Tokens that are never marked: punctuation, arrows ("→", "->", "=>"), bullets, single letters and numbers or
@@ -660,8 +711,8 @@ public enum WordReview {
         let word = splitPunctuation(tokens[wordIndex].original).core
         guard !word.isEmpty else { return [] }
         return mergeSuggestions(
-            [similarTerms(word: word, terms: terms), lineCandidateWords(line: line, wordIndex: wordIndex),
-             checker.guesses(for: word)],
+            [similarTerms(word: word, terms: terms), secondReading(line: line, wordIndex: wordIndex).map { [$0] } ?? [],
+             lineCandidateWords(line: line, wordIndex: wordIndex), checker.guesses(for: word)],
             original: word, limit: limit)
     }
 

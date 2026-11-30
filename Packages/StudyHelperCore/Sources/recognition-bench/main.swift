@@ -11,6 +11,8 @@ struct BenchLine: Codable {
     var status: String
     var reasons: [String]
     var rect: [Double]
+    /// Words the second pass (BENCH_MULTIPASS=1) read differently, "first → second" (D-054); omitted when none.
+    var variations: [String]?
 }
 struct BenchParagraph: Codable {
     var text: String
@@ -39,7 +41,12 @@ let input = URL(fileURLWithPath: arguments[1])
 let output = URL(fileURLWithPath: arguments[2])
 let selected = Set(arguments.dropFirst(3).compactMap { Int($0) }.map { $0 - 1 })
 let data = try Data(contentsOf: input)
-let pipeline = DigitizationPipeline(recognizer: VisionTextRecognizer())
+// BENCH_MULTIPASS=1 turns on the "Mehrfacherkennung" (second pass); the lines' texts must stay those of the first pass.
+let multiPass = ProcessInfo.processInfo.environment["BENCH_MULTIPASS"] == "1"
+// BENCH_SECOND_SCALE=0.4 stresses the comparison with a much smaller second rendering (default 0.7).
+let secondScale = ProcessInfo.processInfo.environment["BENCH_SECOND_SCALE"].flatMap(Double.init) ?? 0.7
+let pipeline = DigitizationPipeline(
+    recognizer: VisionTextRecognizer(), settings: PipelineSettings(multiPass: multiPass, secondPassScale: secondScale))
 
 func box(_ r: NormalizedRect) -> [Double] { [r.x, r.y, r.width, r.height].map { ($0 * 10000).rounded() / 10000 } }
 
@@ -51,7 +58,12 @@ try await pipeline.digitizePDFPages(data: data, pageIndices: selected.isEmpty ? 
         let lines = page.result.lines.sorted { $0.order < $1.order }
         pages.append(BenchPage(
             page: page.pageIndex + 1,
-            lines: lines.map { BenchLine(text: $0.text, status: $0.status.rawValue, reasons: $0.reviewReasons.map(\.rawValue), rect: box($0.rect)) },
+            lines: lines.map { line in
+                let varied = line.words.compactMap { word in word.secondReading.map { "\(word.text) → \($0)" } }
+                return BenchLine(
+                    text: line.text, status: line.status.rawValue, reasons: line.reviewReasons.map(\.rawValue),
+                    rect: box(line.rect), variations: varied.isEmpty ? nil : varied)
+            },
             paragraphs: page.result.paragraphs.map { BenchParagraph(text: $0.text, rect: box($0.rect), lines: $0.lineIDs.count) },
             warnings: page.result.warnings, error: nil))
     case .failure(let failure):

@@ -202,3 +202,37 @@ struct RecognitionDecodingTests {
         #expect(try JSONDecoder().decode(RecognizedHighlight.self, from: JSONEncoder().encode(highlight)) == highlight)
     }
 }
+
+@Suite("Zeilen-Korrekturen: zweite Lesung der Mehrfacherkennung")
+struct CorrectionSecondReadingTests {
+    private func varyingLine() -> RecognizedLine {
+        var line = makeLine("Das grune Gras", y: 0.1)
+        for index in [1, 2] {
+            line.words[index].status = .uncertain
+            line.words[index].reviewReasons = [.variesBetweenPasses]
+        }
+        line.words[1].secondReading = "grüne"
+        line.words[2].secondReading = "Grad"
+        return line
+    }
+
+    @Test("Ganze Zeile korrigiert: keine zweite Lesung bleibt am neuen Text hängen")
+    func wholeLineCorrectionClearsSecondReadings() {
+        let line = varyingLine()
+        let value = LineCorrectionValue(rect: line.rect, recognizedText: line.text, correctedText: "Das Wald Gras")
+        let merged = CorrectionMerger.apply([value], to: [line]).lines[0]
+        #expect(merged.text == "Das Wald Gras")
+        #expect(merged.words.allSatisfy { $0.secondReading == nil })
+    }
+
+    @Test("Ein Wort bestätigt: seine zweite Lesung entfällt, die anderen Wörter behalten ihre")
+    func wordCorrectionClearsOnlyTheConfirmedWord() {
+        let line = varyingLine()
+        let value = LineCorrectionValue(
+            rect: line.rect, recognizedText: line.text, correctedText: "Das grüne Gras", confirmedWordIndexes: [1])
+        let merged = CorrectionMerger.apply([value], to: [line]).lines[0]
+        #expect(merged.words.map(\.text) == ["Das", "grüne", "Gras"])
+        #expect(merged.words.map(\.secondReading) == [nil, nil, "Grad"])
+        #expect(merged.words[2].reviewReasons == [.variesBetweenPasses])
+    }
+}

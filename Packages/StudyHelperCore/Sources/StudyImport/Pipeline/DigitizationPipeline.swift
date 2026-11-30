@@ -424,8 +424,8 @@ public struct DigitizationPipeline: Sendable {
 
     private static func variationWarning(_ count: Int) -> String {
         count == 1
-            ? "1 Wort wurde in den beiden Erkennungsdurchläufen unterschiedlich gelesen und ist als unsicher markiert."
-            : "\(count) Wörter wurden in den beiden Erkennungsdurchläufen unterschiedlich gelesen und sind als unsicher markiert."
+            ? "1 Wort wurde im zweiten Erkennungsdurchlauf anders gelesen; die zweite Lesung steht als Vorschlag bereit, falls das Wort markiert wird."
+            : "\(count) Wörter wurden im zweiten Erkennungsdurchlauf anders gelesen; die zweite Lesung steht als Vorschlag bereit, falls ein Wort markiert wird."
     }
 }
 

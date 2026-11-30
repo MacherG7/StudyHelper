@@ -276,9 +276,13 @@ struct WordCorrectionSheet: View {
         guard let context, let job = context.job(lineID: lineID, wordIndex: wordIndex) else {
             // No original to read from: the local readings only, and only real words (D-047).
             let terms = Set(source.batch?.subject?.confirmedTerms ?? [])
+            let second = WordReview.secondReading(line: line, wordIndex: wordIndex)?.lowercased()
             let local = WordReview.localSuggestions(
                 line: line, wordIndex: wordIndex, checker: AppSpellChecker.shared, terms: terms)
-                .enumerated().map { WordCandidate(text: $1, score: 1 - Double($0) * 0.1, sources: [.spelling]) }
+                .enumerated().map {
+                    WordCandidate(
+                        text: $1, score: 1 - Double($0) * 0.1, sources: [$1.lowercased() == second ? .secondPass : .spelling])
+                }
             candidates = WordCandidateRanking.plausible(
                 local, written: word, checker: AppSpellChecker.shared, terms: terms,
                 limit: VisionWordCandidateProvider.plausibleCount)

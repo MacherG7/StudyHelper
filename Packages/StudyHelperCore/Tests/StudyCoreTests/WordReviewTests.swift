@@ -527,3 +527,134 @@ struct WordReviewPerformanceTests {
         #expect(markedWords(lines) == ["Teilberreichen", "Klimg"])
     }
 }
+
+@Suite("Wortprüfung: zweite Lesung der Mehrfacherkennung (D-054)")
+struct WordReviewSecondReadingTests {
+    private let dictionary = FakeSpellChecker(words: [
+        "auch", "Lauch", "Das", "Dass", "Menschen", "grüne", "Farbe", "ist", "baut", "ab", "ob",
+    ], guessTable: [:])
+
+    /// One line "<first> ist" whose first word was read differently by the second pass.
+    private func varying(_ first: String, second: String?, reasons: [ReviewReason] = [.variesBetweenPasses]) -> RecognizedLine {
+        var l = line("\(first) ist")
+        l.words[0].status = .uncertain
+        l.words[0].reviewReasons = reasons
+        l.words[0].secondReading = second
+        return l
+    }
+
+    private func review(_ l: RecognizedLine, terms: Set<String> = []) -> WordReview.Result {
+        WordReview.review([l], checker: dictionary, terms: terms)
+    }
+
+    @Test("Erstes Wort bekannt, zweite Lesung kein Wort: nicht markiert")
+    func firstKnownSecondUnknown() {
+        let l = varying("Menschen", second: "Manschen")
+        #expect(review(l).marks.isEmpty)
+    }
+
+    @Test("Beide Lesungen echte Wörter: markiert, bestätigbar, die zweite Lesung ist der erste Vorschlag")
+    func bothKnown() {
+        let l = varying("auch", second: "Lauch")
+        let result = review(l)
+        let reference = WordReference(lineID: l.id, wordIndex: 0)
+        #expect(result.marks[l.id] == [0])
+        #expect(result.reasons[reference] == .recognizer)
+        #expect(result.confirmable.contains(reference))
+        #expect(WordReview.localSuggestions(line: l, wordIndex: 0, checker: dictionary).first == "Lauch")
+    }
+
+    @Test("Beide Lesungen echte Wörter, aber winziges Wort: nicht markiert")
+    func bothKnownTiny() {
+        #expect(review(varying("ab", second: "ob")).marks.isEmpty)
+    }
+
+    @Test("Erstes Wort unbekannt, zweite Lesung ein Wort: markiert")
+    func firstUnknownSecondKnown() {
+        let l = varying("Mensclen", second: "Menschen")
+        let result = review(l)
+        #expect(result.marks[l.id] == [0])
+        #expect(result.reasons[WordReference(lineID: l.id, wordIndex: 0)] == .recognizer)
+    }
+
+    @Test("Erstes Wort ein Fachbegriff, zweite Lesung kein Wort: nicht markiert")
+    func firstTermSecondUnknown() {
+        let l = varying("Thylakoid", second: "Thylakoit")
+        #expect(review(l, terms: ["thylakoid"]).marks.isEmpty)
+    }
+
+    @Test("Erstes Wort unbekannt, aber auf der Seite wiederholt, zweite Lesung ein Wort: nicht markiert")
+    func firstUnknownButRepeated() {
+        let l = varying("Gelände", second: "Gelande")
+        var other = line("Das Gelände ist", y: 0.2, order: 1)
+        other.words[1].status = .confident
+        let withKnownSecond = FakeSpellChecker(words: dictionary.words.union(["Gelande"]))
+        let result = WordReview.review([l, other], checker: withKnownSecond, acceptsRepeatedWords: true)
+        #expect(result.marks[l.id] == nil)
+    }
+
+    @Test("Beide Lesungen unbekannt: wie ein sicheres Wort geprüft (Rechtschreibung, Fachbegriffe)")
+    func bothUnknown() {
+        let unknown = varying("Thylakoid", second: "Thylakoit")
+        #expect(review(unknown).reasons[WordReference(lineID: unknown.id, wordIndex: 0)] == .spelling)
+        #expect(review(unknown, terms: ["thylakoid"]).marks.isEmpty)
+    }
+
+    @Test("Übereinstimmung mit dem reduzierten PDF ist kein Zweifel: die Wörterbuch-Regel gilt weiter")
+    func agreementWithReducedPDFIsNoDoubt() {
+        let agreed: [ReviewReason] = [.variesBetweenPasses, .confirmedByReducedPDF]
+        #expect(review(varying("Menschen", second: "Manschen", reasons: agreed)).marks.isEmpty)
+        #expect(review(varying("ab", second: "ob", reasons: agreed)).marks.isEmpty, "winziges Wort mit schwachem Zweifel")
+        let both = varying("auch", second: "Lauch", reasons: agreed)
+        #expect(review(both).marks[both.id] == [0])
+        // A mismatch with the reduced PDF is a doubt about the word itself: the old rule applies.
+        let mismatch = varying("Menschen", second: "Manschen", reasons: [.variesBetweenPasses, .mismatchWithReducedPDF])
+        #expect(review(mismatch).marks[mismatch.id] == [0])
+    }
+
+    @Test("Die zweite Lesung bleibt unter den plausiblen Vorschlägen, auch wenn das geschriebene Wort echt ist")
+    func secondReadingSurvivesPlausibility() {
+        let candidates = [
+            WordCandidate(text: "Lauch", score: 1, sources: [.secondPass]),
+            WordCandidate(text: "Auch", score: 0.9, sources: [.spelling]),
+        ]
+        let plausible = WordCandidateRanking.plausible(candidates, written: "auch", checker: dictionary)
+        #expect(plausible.map(\.text) == ["Lauch"], "Rechtschreib-Nachbarn eines echten Wortes bleiben weg")
+    }
+
+    @Test("Mit weiterem Zweifel (Zeilensicherheit) und ohne gespeicherte Lesung gilt die bisherige Regel")
+    func otherDoubtsKeepTheOldRule() {
+        let low = varying("Menschen", second: "Manschen", reasons: [.lowConfidence, .variesBetweenPasses])
+        #expect(review(low).marks[low.id] == [0])
+        let legacy = varying("Menschen", second: nil)
+        #expect(review(legacy).marks[legacy.id] == [0])
+    }
+
+    @Test("Der Vorschlag ist die zweite Lesung, auch ohne Satzzeichen; fehlt sie, gibt es keinen")
+    func suggestionText() {
+        var l = varying("grüne", second: "„grune,")
+        #expect(WordReview.secondReading(line: l, wordIndex: 0) == "grune")
+        l.words[0].secondReading = nil
+        #expect(WordReview.secondReading(line: l, wordIndex: 0) == nil)
+    }
+
+    @Test("Die zweite Lesung steht als eigene Quelle in der Rangfolge der Vorschläge")
+    func ranking() {
+        let local = WordCandidateRanking.LocalLists(secondPass: ["auch"])
+        let ranked = WordCandidateRanking.rank(written: "Lauch", vision: [], local: local, checker: dictionary)
+        #expect(ranked.first?.text == "auch")
+        #expect(ranked.first?.sources == [.secondPass])
+    }
+
+    @Test("Gespeichert wird die zweite Lesung nur, wenn es sie gibt; ältere Daten ohne das Feld bleiben lesbar")
+    func codable() throws {
+        let plain = RecognizedWord(text: "Wort", rect: NormalizedRect(x: 0, y: 0, width: 0.1, height: 0.1))
+        #expect(!String(decoding: try JSONEncoder().encode(plain), as: UTF8.self).contains("secondReading"))
+        var varied = plain
+        varied.secondReading = "Wart"
+        let decoded = try JSONDecoder().decode(RecognizedWord.self, from: JSONEncoder().encode(varied))
+        #expect(decoded.secondReading == "Wart")
+        let legacy = Data(#"{"text":"Wort","rect":{"x":0,"y":0,"width":0.1,"height":0.1}}"#.utf8)
+        #expect(try JSONDecoder().decode(RecognizedWord.self, from: legacy).secondReading == nil)
+    }
+}
